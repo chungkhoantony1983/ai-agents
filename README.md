@@ -1,0 +1,49 @@
+# ai-agents
+
+Thư viện vai trò (agent) và skill dùng chung cho mọi dự án Claude Code, kèm **Văn phòng AI**: trang web xem trực tiếp agent nào đang làm gì và ai đang giao việc cho ai.
+
+## Có gì
+
+| Thư mục | Nội dung |
+|---------|----------|
+| `agents/` | `ba`, `dev`, `reviewer`, `tester`, `techlead`, `marketing`, viết chung, đọc bối cảnh từ `CLAUDE.md` của dự án |
+| `skills/team/` | `/team <yêu cầu>`: người điều phối tự chọn cấp S/M/L và giao việc cho đúng vai trò |
+| `office/` | Server nhỏ (chỉ Python có sẵn) + trang web văn phòng pixel |
+| `install.py` | Tạo symlink và đăng ký hook |
+
+## Cài đặt (một lần)
+
+```bash
+git clone https://github.com/chungkhoantony1983/ai-agents.git ~/Documents/project/ai-agents
+python3 ~/Documents/project/ai-agents/install.py
+```
+
+- Agent và skill được link vào `~/.claude/agents` và `~/.claude/skills`, nên **mọi dự án** đều dùng được, không cần chép file. Cập nhật bằng `git pull` là mọi dự án nhận bản mới.
+- Dự án có agent cùng tên trong `.claude/agents/` thì bản của dự án được ưu tiên (Claude Code tự làm vậy). Ví dụ `tiktok_affiliate` vẫn dùng agent riêng của nó.
+- Chỉ muốn gắn vào một dự án: `python3 install.py --project <thư mục dự án>`.
+- Gỡ: `python3 install.py --uninstall`. File `~/.claude/settings.json` được sao lưu thành `settings.json.bak-<giờ>` mỗi lần chạy.
+
+### Thêm vai trò mới
+
+Tạo `agents/<tên>.md` (frontmatter `name`, `description`, `tools`, `model`), chạy lại `install.py`, rồi thêm một dòng vào bảng phân vai trong `skills/team/SKILL.md`. Nếu muốn có màu và nhãn riêng trên Văn phòng AI, thêm vào `ROLES` trong `office/index.html`.
+
+### Bối cảnh riêng của từng dự án
+
+Agent dùng chung không chứa gì riêng của dự án. Hãy ghi vào `CLAUDE.md` của dự án: sản phẩm là gì, ai dùng, lệnh chạy/test, ràng buộc (dữ liệu nhạy cảm, quota, ngành hàng).
+
+## Văn phòng AI
+
+Bấm đúp `office/mo-van-phong.command`, hoặc:
+
+```bash
+python3 ~/Documents/project/ai-agents/office/server.py
+```
+
+rồi mở http://127.0.0.1:4317.
+
+- Mỗi phiên Claude Code (app hay terminal) là một **phòng**, đặt tên theo thư mục dự án. Bàn "Điều phối" là phiên chính, các bàn khác là subagent.
+- Bong bóng trên đầu là việc đang làm (`Read · CLAUDE.md`, `Bash · Run tests`…). Màn hình xanh = đang làm, `z` = rảnh, `!` vàng = đang chờ bạn duyệt.
+- Phong bì bay giữa các bàn: bạn giao việc cho Điều phối, Điều phối giao cho subagent, subagent báo cáo lại.
+- Hook chạy cho mọi phiên Claude Code trên máy. Khi server tắt, hook bỏ qua trong vòng 1 giây, không làm chậm Claude.
+
+Riêng tư: server chỉ nghe ở `127.0.0.1`, chỉ giữ một dòng tóm tắt cho mỗi thao tác (tên file, mô tả lệnh, 60 ký tự đầu của câu bạn giao), không lưu xuống đĩa, chặn trang web khác gửi hoặc đọc sự kiện.
