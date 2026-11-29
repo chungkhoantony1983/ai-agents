@@ -46,4 +46,12 @@ rồi mở http://127.0.0.1:4317.
 - Phong bì bay giữa các bàn: bạn giao việc cho Điều phối, Điều phối giao cho subagent, subagent báo cáo lại.
 - Hook chạy cho mọi phiên Claude Code trên máy. Khi server tắt, hook bỏ qua trong vòng 1 giây, không làm chậm Claude.
 
+## Agy làm tiếp khi Claude hết lượt
+
+Khi Claude Code dừng vì hết lượt (usage limit), hook `StopFailure` chạy `office/handoff_to_agy.py`: lấy yêu cầu của bạn và những gì Claude vừa nói từ lịch sử phiên, cộng sổ bàn giao `~/.claude/handoff/<tên dự án>.md` nếu Claude có ghi, rồi chạy **agy** (Antigravity CLI) ở chế độ nền trong đúng thư mục đó. Trên Văn phòng AI sẽ thấy bàn "Agy (trợ lý)" sáng đèn.
+
+- Agy không push, merge, đổi nhánh, xoá file hay đụng `.env`. Báo cáo và toàn bộ đầu ra nằm ở `~/.claude/handoff/<dự án>-<giờ>.log`.
+- Mỗi phiên chỉ bàn giao một lần trong 30 phút. Tắt: đặt biến `AGY_HANDOFF=0`. Đổi model: `AGY_MODEL` (mặc định `gemini-4-neon-medium`).
+- Khi Claude có lượt lại, bảo Claude "đọc log agy và làm tiếp" để Claude kiểm phần agy đã làm.
+
 Riêng tư: server chỉ nghe ở `127.0.0.1`, chỉ giữ một dòng tóm tắt cho mỗi thao tác (tên file, mô tả lệnh, 60 ký tự đầu của câu bạn giao), không lưu xuống đĩa, chặn trang web khác gửi hoặc đọc sự kiện.
