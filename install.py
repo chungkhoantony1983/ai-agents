@@ -21,6 +21,9 @@ HOOK_EVENTS = ["SessionStart", "UserPromptSubmit", "PreToolUse", "SubagentStart"
                "Notification", "Stop", "SessionEnd"]
 # Fails silently in <1s when the office server is not running, so Claude Code is never slowed down.
 HOOK_CMD = f"curl -s -m 1 -X POST -H 'Content-Type: application/json' --data-binary @- {HOOK_URL} >/dev/null 2>&1 || true"
+# When Claude hits its usage limit (StopFailure/rate_limit), agy continues the task.
+HANDOFF_CMD = f"python3 '{REPO / 'office' / 'handoff_to_agy.py'}'"
+MARKERS = (HOOK_URL, "handoff_to_agy.py")
 
 
 def links(target):
@@ -57,10 +60,12 @@ def hooks(remove):
     if path.exists():
         shutil.copy(path, path.with_name(f"settings.json.bak-{int(time.time())}"))
     all_hooks = settings.setdefault("hooks", {})
-    for event in HOOK_EVENTS:
+    for event in HOOK_EVENTS + ["StopFailure"]:
         groups = [g for g in all_hooks.get(event, [])
-                  if not any(HOOK_URL in h.get("command", "") for h in g.get("hooks", []))]
-        if not remove:
+                  if not any(m in h.get("command", "") for h in g.get("hooks", []) for m in MARKERS)]
+        if not remove and event == "StopFailure":
+            groups.append({"matcher": "rate_limit", "hooks": [{"type": "command", "command": HANDOFF_CMD, "timeout": 10}]})
+        elif not remove:
             groups.append({"hooks": [{"type": "command", "command": HOOK_CMD, "timeout": 3}]})
         if groups:
             all_hooks[event] = groups

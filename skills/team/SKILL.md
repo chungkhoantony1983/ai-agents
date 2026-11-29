@@ -50,6 +50,13 @@ Dự án có agent riêng trong `.claude/agents/` (cùng tên hoặc tên khác,
 
 Tiếng của người dùng, ngắn: đã làm gì, file chính, kết quả kiểm (PASS / FAIL / Cần người kiểm), việc người dùng phải tự kiểm, việc còn lại. Hỏi trước khi commit, push, mở PR. Không push thẳng lên `main`.
 
+## Sổ bàn giao và trợ lý agy
+
+- Việc nhiều bước (cấp M/L, hoặc S quá vài lượt): giữ file `~/.claude/handoff/<tên thư mục dự án>.md` gồm yêu cầu, worktree/nhánh, việc đã xong, **bước tiếp theo cụ thể**. Cập nhật sau mỗi phase. Xong hết thì xoá file.
+- Nếu Claude hết lượt giữa chừng, hook `StopFailure` tự giao việc cho **agy** (Antigravity CLI, model Gemini) đọc sổ này và làm tiếp. Agy không push, merge, đổi nhánh hay xoá file; báo cáo ở `~/.claude/handoff/<dự án>-<giờ>.log`.
+- Khi quay lại, đọc log mới nhất của agy, kiểm diff của agy trước khi làm tiếp và báo người dùng một dòng agy đã làm gì.
+- Việc cơ học, rõ đầu ra (tóm tắt file/log, cập nhật tài liệu đã chốt, dịch, quét lặp lại) có thể giao agy ngay cả khi Claude còn lượt: `agy --model gemini-3.8-flash-medium --print-timeout 300s -p "<việc + file + đầu ra>"` (prompt đặt cuối). Luôn tự kiểm kết quả.
+
 ## Tiết kiệm token
 
 - Agent không thấy hội thoại này: mỗi lần giao đưa đủ worktree, DR, việc cụ thể, kết quả vai trò trước (đường dẫn file, không dán tóm tắt dài).
