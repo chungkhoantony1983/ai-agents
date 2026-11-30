@@ -8,6 +8,8 @@ import json
 import sys
 import urllib.request
 
+import projects
+
 out = sys.argv[1]
 agents, log = [], []
 try:
@@ -19,5 +21,5 @@ try:
 except (OSError, ValueError, IndexError, KeyError):
     pass
 with open(out, "w") as f:
-    json.dump({"updatedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(), "agents": agents, "log": log}, f, ensure_ascii=False)
+    json.dump({"updatedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(), "agents": agents, "log": log, "projects": projects.collect()}, f, ensure_ascii=False)
 print(len(agents))

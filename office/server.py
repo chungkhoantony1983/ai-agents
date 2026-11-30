@@ -12,6 +12,8 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import projects as project_list
+
 PORT = int(sys.argv[sys.argv.index("--port") + 1]) if "--port" in sys.argv else 4317
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAX_BODY = 1 << 20
@@ -67,7 +69,9 @@ def reduce(ev):
     """Turn a raw hook payload into a small state change + optional message edge."""
     kind = ev.get("hook_event_name", "")
     session = str(ev.get("session_id", "?"))
-    project = os.path.basename(str(ev.get("cwd", "")).rstrip("/")) or "?"
+    cwd = str(ev.get("cwd", "")).rstrip("/")
+    # a worktree (<repo>/.worktrees/<name>) belongs to its repo's project
+    project = os.path.basename(cwd.split("/.worktrees/")[0]) or "?"
     agent_id = ev.get("agent_id")
     role = ev.get("agent_type") if agent_id else "main"
     key = f"{session}:{agent_id or 'main'}"
@@ -129,6 +133,18 @@ def apply(out):
             q.put(out)
 
 
+_projects = {"t": 0, "data": []}
+_projects_lock = threading.Lock()  # separate, so a slow `gh` never blocks hook events
+
+
+def cached_projects():
+    """git + gh take a second or two, so refresh at most every 5 minutes."""
+    with _projects_lock:
+        if time.time() - _projects["t"] > 300:
+            _projects.update(t=time.time(), data=project_list.collect())
+        return _projects["data"]
+
+
 def snapshot():
     now = time.time()
     with lock:
@@ -180,6 +196,13 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+        elif self.path == "/projects":
+            body = json.dumps(cached_projects(), ensure_ascii=False).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
         elif self.path == "/stream":
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
@@ -217,6 +240,7 @@ def selftest():
     assert r["key"] == "s1:a1" and r["role"] == "dev" and r["action"] == "Read · c.py"
     r = reduce({"hook_event_name": "SubagentStop", "session_id": "s1", "agent_id": "a1", "agent_type": "dev"})
     assert r["edge"]["to"] == "s1:main" and r["status"] == "done"
+    assert reduce({"hook_event_name": "Stop", "session_id": "s2", "cwd": "/p/tt/.worktrees/issue-47"})["project"] == "tt"
     assert agent_model("/nope", "../etc") is None and agent_model("/nope", "agy").startswith("gemini")
     apply(reduce(ev)); assert agents["s1:main"]["with"] == "dev"
     print("selftest ok")

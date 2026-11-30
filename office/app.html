@@ -6,7 +6,7 @@
   :root {
     --bg:#f3f4f8; --surface:#ffffff; --surface2:#eef0f6; --ink:#1c2130; --muted:#626b80; --line:#dce0ea; --accent:#5b45c9;
     --ok:#1f8f55; --warn:#b7791f; --bad:#c2413b;
-    --wall:#d9dcea; --boss:#ead8bf; --mkt:#f1dbe6; --dev:#d9e4f2; --desk:#b98a5e; --desk2:#8f6542; --screen:#2b3140; --glow:#46d39a;
+    --wall:#d9dcea; --boss:#ead8bf; --biz:#f1dbe6; --dev:#d9e4f2; --desk:#b98a5e; --desk2:#8f6542; --screen:#2b3140; --glow:#46d39a;
     --f-ui:"Be Vietnam Pro", system-ui, sans-serif; --f-mono:"JetBrains Mono", ui-monospace, Menlo, monospace;
     --fs-xxs:.66rem; --fs-xs:.74rem; --fs-s:.84rem; --fs-m:.95rem; --fs-l:1.12rem;
     --dock-h:64px;
@@ -14,11 +14,11 @@
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
     --bg:#11131a; --surface:#1a1e29; --surface2:#222736; --ink:#e7e9f1; --muted:#9aa2b4; --line:#2c3243; --accent:#a395ff;
     --ok:#4cc38a; --warn:#e5b454; --bad:#f07a73;
-    --wall:#2a2f3f; --boss:#3a3126; --mkt:#3a2832; --dev:#232f40; --desk:#7d5c3f; --desk2:#5d432d; --screen:#0d1017; color-scheme:dark } }
+    --wall:#2a2f3f; --boss:#3a3126; --biz:#3a2832; --dev:#232f40; --desk:#7d5c3f; --desk2:#5d432d; --screen:#0d1017; color-scheme:dark } }
   :root[data-theme="dark"] {
     --bg:#11131a; --surface:#1a1e29; --surface2:#222736; --ink:#e7e9f1; --muted:#9aa2b4; --line:#2c3243; --accent:#a395ff;
     --ok:#4cc38a; --warn:#e5b454; --bad:#f07a73;
-    --wall:#2a2f3f; --boss:#3a3126; --mkt:#3a2832; --dev:#232f40; --desk:#7d5c3f; --desk2:#5d432d; --screen:#0d1017; color-scheme:dark }
+    --wall:#2a2f3f; --boss:#3a3126; --biz:#3a2832; --dev:#232f40; --desk:#7d5c3f; --desk2:#5d432d; --screen:#0d1017; color-scheme:dark }
   html, body { margin:0; }
   [hidden] { display:none !important; }
   body { background:var(--bg); color:var(--ink); font-family:var(--f-ui); font-size:var(--fs-m); }
@@ -63,7 +63,7 @@
   .room .wall span { margin-left:auto; font-family:var(--f-mono); font-size:var(--fs-xxs); color:var(--muted); }
   .floor { position:relative; min-height:210px; }
   .r-boss .floor { background:repeating-linear-gradient(90deg, var(--boss) 0 22px, color-mix(in srgb, var(--boss) 85%, var(--ink)) 22px 23px); }
-  .r-mkt .floor { background:radial-gradient(color-mix(in srgb, var(--mkt) 70%, var(--surface)) 1px, transparent 1.5px) 0 0/10px 10px, var(--mkt); }
+  .r-biz .floor { background:radial-gradient(color-mix(in srgb, var(--biz) 70%, var(--surface)) 1px, transparent 1.5px) 0 0/10px 10px, var(--biz); }
   .r-dev .floor { background:linear-gradient(var(--line) 1px, transparent 1px) 0 0/28px 28px, linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0/28px 28px, var(--dev); }
   .desk { position:absolute; width:64px; height:16px; transform:translateX(-50%); background:var(--desk); border-bottom:5px solid var(--desk2); border-radius:3px; z-index:2; }
   .desk::before { content:""; position:absolute; left:3px; top:-15px; width:24px; height:15px; background:var(--screen); border:2px solid #10131b; border-radius:2px; }
@@ -130,6 +130,15 @@
   .btn:disabled { opacity:.5; cursor:default; }
   .empty { border:1.5px dashed var(--line); border-radius:12px; padding:24px 16px; text-align:center; color:var(--muted); display:grid; gap:12px; justify-items:center; }
 
+  .report { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:14px; display:grid; gap:12px; }
+  .rep-head { display:flex; gap:12px; align-items:center; }
+  .rep-head canvas { width:32px; height:40px; image-rendering:pixelated; }
+  .kpis { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
+  .kpi { background:var(--surface2); border-radius:10px; padding:10px; display:grid; gap:2px; }
+  .kpi strong { font-family:var(--f-mono); font-size:var(--fs-l); font-variant-numeric:tabular-nums; }
+  .kpi span { font-size:var(--fs-xs); color:var(--muted); }
+  .rep-body { display:grid; gap:10px; }
+  .rep-list { margin:0; padding-left:18px; display:grid; gap:6px; font-size:var(--fs-s); overflow-wrap:anywhere; }
   form { display:grid; gap:12px; max-width:640px; }
   label { display:grid; gap:6px; font-size:var(--fs-s); font-weight:600; }
   input, textarea { font:inherit; font-weight:400; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:10px 12px; width:100%; box-sizing:border-box; }
@@ -168,8 +177,8 @@
   <section class="view" id="v-office" role="tabpanel">
     <div class="scene" id="scene">
       <div class="room r-boss"><div class="wall"><strong>Phòng giám đốc</strong><span id="c-boss"></span></div><div class="floor" id="f-boss"></div></div>
-      <div class="room r-mkt"><div class="wall"><strong>Phòng marketing</strong><span id="c-mkt"></span></div><div class="floor" id="f-mkt"></div></div>
-      <div class="room r-dev"><div class="wall"><strong>Phòng triển khai dự án</strong><span id="c-dev"></span></div><div class="floor" id="f-dev"></div></div>
+      <div class="room r-biz"><div class="wall"><strong>Phòng kinh doanh &amp; phân tích</strong><span id="c-biz"></span></div><div class="floor" id="f-biz"></div></div>
+      <div class="room r-dev"><div class="wall"><strong>Phòng phát triển</strong><span id="c-dev"></span></div><div class="floor" id="f-dev"></div></div>
     </div>
     <h2>Nhân sự</h2>
     <div class="staff" id="staff"></div>
@@ -177,7 +186,11 @@
   </section>
 
   <section class="view" id="v-projects" role="tabpanel" hidden>
+    <div class="report" id="report"></div>
+    <h2>Bài toán mới từ khách</h2>
     <div class="list" id="list"></div>
+    <h2>Dự án trên GitHub</h2>
+    <div class="list" id="repos"></div>
   </section>
 
   <section class="view" id="v-new" role="tabpanel" hidden>
@@ -202,9 +215,9 @@
 // ---------- staff ----------
 const STAFF = {
   director:  { name:"Bạn",    title:"Giám đốc",        room:"boss", shirt:"#7a4f2a", hair:"#2b1d12", model:"Con người" },
-  main:      { name:"Claude", title:"Điều phối",       room:"boss", shirt:"#6e56cf", hair:"#2b2140" },
-  marketing: { name:"Vy",     title:"Marketing",       room:"mkt",  shirt:"#e05aa8", hair:"#8a3f1f" },
-  ba:        { name:"Lan",    title:"BA",              room:"dev",  shirt:"#2f80ed", hair:"#4a3426" },
+  main:      { name:"Claude", title:"PM",              room:"boss", shirt:"#6e56cf", hair:"#2b2140" },
+  marketing: { name:"Vy",     title:"Marketing",       room:"biz",  shirt:"#e05aa8", hair:"#8a3f1f" },
+  ba:        { name:"Lan",    title:"BA",              room:"biz",  shirt:"#2f80ed", hair:"#4a3426" },
   dev:       { name:"Minh",   title:"Dev",             room:"dev",  shirt:"#27ae60", hair:"#1b1b1b" },
   reviewer:  { name:"Hùng",   title:"Reviewer",        room:"dev",  shirt:"#f2994a", hair:"#5b3410" },
   tester:    { name:"Thảo",   title:"Tester",          room:"dev",  shirt:"#12a5a5", hair:"#2a2a2a" },
@@ -212,7 +225,7 @@ const STAFF = {
   agy:       { name:"Agy",    title:"Trợ lý dự phòng", room:"dev",  shirt:"#f5a623", hair:"#1b1b1b" },
 };
 const ALIAS = { "tech-lead":"techlead" };
-const ROSTER = ["director", "main", "marketing", "ba", "dev", "reviewer", "tester", "techlead", "agy"];
+const ROSTER = ["director", "main", "ba", "marketing", "dev", "reviewer", "tester", "techlead", "agy"];
 const EXTRA = { Explore:"Tìm kiếm", Plan:"Lập kế hoạch", "general-purpose":"Trợ giúp", "":"Trợ giúp" };
 function staffOf(role) {
   role = ALIAS[role] ?? role;
@@ -229,7 +242,7 @@ function modelName(m) {
 }
 function withName(w) {
   if (!w) return "";
-  if (w === "main") return "Claude (Điều phối)";
+  if (w === "main") return "Claude (PM)";
   if (w === "Giám đốc") return "Bạn (Giám đốc)";
   const s = staffOf(w); return s.name + " (" + s.title + ")";
 }
@@ -295,7 +308,7 @@ function deskSlots(room, n) {
 }
 
 function layout() {
-  for (const room of ["boss", "mkt", "dev"]) {
+  for (const room of ["boss", "biz", "dev"]) {
     const floor = $("f-" + room); if (!floor.clientWidth) continue;
     const list = [...people.values()].filter(p => p.staff.room === room);
     floor.querySelectorAll(".desk, .plant").forEach(d => d.remove());
@@ -338,7 +351,7 @@ function paint(p) {
   const s = p.state.status || "off", e = p.el; if (!e) return;
   e.className = "char st-" + s + (e.classList.contains("walking") ? " walking" : "");
   const say = e.querySelector(".say");
-  const text = s === "working" ? (p.talk || p.state.action) : s === "waiting" ? "Chờ bạn duyệt" : p.talk || "";
+  const text = s === "working" ? (p.talk || p.state.action) : s === "waiting" ? "Chờ bạn duyệt" : p.talk || (p.staff.role === "main" ? pmLine() : "");
   say.textContent = text ? trim(text, innerWidth < 560 ? 26 : 40) : ""; say.hidden = !text;
   say.className = "say" + ((p.x ?? 50) < 22 ? " l" : (p.x ?? 50) > 78 ? " r" : ""); // keep bubbles inside the room
   if (s === "working" || s === "waiting") { if (!p.away) { moveTo(p, p.desk.x, seatY(p)); e.classList.add("seated"); } }
@@ -390,7 +403,8 @@ function renderStaff() {
     c.append(chips);
     const task = el("div", "task");
     if (p.state.with && (s === "working" || s === "done")) { task.append("Trao đổi với "); task.append(el("b", null, withName(p.state.with))); task.append(". "); }
-    task.append(s === "off" ? "Chưa được giao việc." : p.id === "director" ? "Giao việc và duyệt đề xuất." : (p.state.action || ""));
+    task.append(p.staff.role === "main" && s !== "working" ? (pmLine() || "Không có việc nào đang chạy.") + " Báo cáo ở tab Dự án."
+      : s === "off" ? "Chưa được giao việc." : p.id === "director" ? "Nhận báo cáo của PM, duyệt đề xuất." : (p.state.action || ""));
     c.append(task);
     c.addEventListener("click", () => openSheet(p.id));
     box.append(c);
@@ -410,6 +424,7 @@ function openSheet(id) {
   row("Dự án", p.state.project); row("Đang làm", s === "off" ? "" : p.state.action);
   row("Trao đổi với", withName(p.state.with)); row("Cập nhật", p.state.t ? ago(p.state.t) : "");
   sh.append(dl);
+  if (p.staff.role === "main") { sh.append(el("h2", null, "Báo cáo cho giám đốc")); sh.append(reportBody()); }
   const recent = logItems.filter(e => p.key && e.key === p.key).slice(-6).reverse();
   if (recent.length) { sh.append(el("h2", null, "Việc gần đây")); const lg = el("div", "log"); recent.forEach(e => lg.append(entry(e))); sh.append(lg); }
   sh.hidden = false; $("scrim").hidden = false; x.focus();
@@ -432,10 +447,78 @@ function renderLog() {
   items.forEach(e => box.append(entry(e)));
 }
 
-function refreshOffice() { buildPeople(); layout(); renderStaff(); if (!$("v-log").hidden) renderLog(); $("officeNote").textContent = sourceNote; }
+function refreshOffice() { buildPeople(); layout(); renderStaff(); if (!$("v-log").hidden) renderLog(); if (!$("v-projects").hidden) renderProjects(); $("officeNote").textContent = sourceNote; }
 addEventListener("resize", () => { clearTimeout(window._rz); window._rz = setTimeout(layout, 200); });
 
-// ---------- projects (artifact only) ----------
+// ---------- PM report + repos ----------
+let repos = [];
+const daysAgo = t => t ? (Date.now() - new Date(t)) / 864e5 : 1e9;
+function activeByProject() {
+  const m = new Map();
+  for (const p of people.values()) {
+    const s = p.state.status;
+    if ((s === "working" || s === "waiting") && p.state.project && p.staff.role !== "main") {
+      if (!m.has(p.state.project)) m.set(p.state.project, []);
+      m.get(p.state.project).push(p);
+    }
+  }
+  return m;
+}
+function pmLine() {
+  const m = activeByProject(), n = [...m.values()].reduce((a, l) => a + l.length, 0);
+  return n ? "Theo dõi " + n + " việc ở " + m.size + " dự án." : "";
+}
+function reportBody() {
+  const box = el("div", "rep-body"), m = activeByProject();
+  const waitReq = projects.filter(p => p.d.stage === "review" && !p.d.approved).length;
+  const waitAg = [...people.values()].filter(p => p.state.status === "waiting").length;
+  const working = [...people.values()].filter(p => p.state.status === "working" && p.staff.role !== "main").length;
+  const running = new Set([...m.keys(), ...repos.filter(r => daysAgo(r.lastCommit) <= 7).map(r => r.name)]).size;
+  const kpi = el("div", "kpis");
+  for (const [n, label] of [[running, "dự án đang chạy"], [working, "việc đang làm"], [waitReq + waitAg, "việc chờ bạn"]]) {
+    const k = el("div", "kpi"); k.append(el("strong", null, String(n)), el("span", null, label)); kpi.append(k);
+  }
+  box.append(kpi);
+  if (!m.size) { box.append(el("p", "note", "Hiện không có nhân viên nào đang làm.")); return box; }
+  const ul = el("ul", "rep-list");
+  for (const [proj, list] of m) {
+    const li = el("li"); li.append(el("b", null, proj + ": "));
+    li.append(list.map(p => p.staff.name + " (" + p.staff.title + ") " + (p.state.status === "waiting" ? "chờ bạn duyệt" : trim(p.state.action || "", 60))).join("; "));
+    ul.append(li);
+  }
+  box.append(ul); return box;
+}
+function renderReport() {
+  const box = $("report"); box.textContent = "";
+  const pm = people.get("main"), hd = el("div", "rep-head");
+  if (pm) hd.append(sprite(pm.staff, 0));
+  const t = el("div"); t.append(el("strong", null, "Báo cáo của PM gửi giám đốc"), el("div", "note", "Claude (PM) tổng hợp việc của cả đội theo từng dự án."));
+  hd.append(t); box.append(hd, reportBody());
+}
+function renderRepos() {
+  const box = $("repos"); box.textContent = "";
+  if (!repos.length) { box.append(el("div", "empty", db ? "Máy Mac chưa gửi danh sách repo lên. Danh sách có sau lần đồng bộ tới." : "Chưa đọc được danh sách repo.")); return; }
+  const m = activeByProject();
+  const list = [...repos].sort((a, b) => (m.has(b.name) - m.has(a.name)) || daysAgo(a.lastCommit) - daysAgo(b.lastCommit));
+  for (const r of list) {
+    const card = el("article", "proj"), people_ = m.get(r.name) || [], d = daysAgo(r.lastCommit);
+    const h = el("h3", null, r.name); if (r.repo && r.repo !== r.name) h.append(el("small", "note", "  " + r.repo)); card.append(h);
+    if (r.description || r.lastMessage) card.append(el("div", "who", r.description || "Commit gần nhất: " + r.lastMessage));
+    const chips = el("div", "chips");
+    chips.append(people_.length ? el("span", "chip s-working", people_.length + " người đang làm")
+      : el("span", "chip" + (d <= 7 ? " s-done" : ""), d <= 7 ? "Hoạt động " + ago(r.lastCommit) : d > 9e8 ? "Chưa có commit" : "Tạm nghỉ, " + ago(r.lastCommit)));
+    if (r.private != null) chips.append(el("span", "chip", r.private ? "Riêng tư" : "Công khai"));
+    if (r.openPRs) chips.append(el("span", "chip s-waiting", r.openPRs + " PR đang mở"));
+    if (r.worktrees) chips.append(el("span", "chip", r.worktrees + " nhánh đang làm"));
+    if (!r.local) chips.append(el("span", "chip", "Chưa có trên máy"));
+    card.append(chips);
+    if (people_.length) card.append(el("div", "note", people_.map(p => p.staff.name + " (" + p.staff.title + "): " + trim(p.state.action || "", 50)).join(" · ")));
+    if (r.url && r.url.startsWith("https://")) { const l = el("div", "links"), a = el("a", null, "Mở trên GitHub"); a.href = r.url; a.target = "_blank"; a.rel = "noopener"; l.append(a); card.append(l); }
+    box.append(card);
+  }
+}
+
+// ---------- customer problems (artifact only) ----------
 const STAGES = [["new","Mới"],["ba","BA phân tích"],["review","Chờ bạn duyệt"],["dev","Dev đang làm"],["test","Kiểm thử"],["mvp","MVP sẵn sàng"]];
 const STAGE_NAME = Object.fromEntries([...STAGES, ["error","Bị kẹt"]]);
 let db = null, projects = [];
@@ -443,10 +526,11 @@ function renderProjects() {
   const list = $("list"); list.textContent = "";
   const waiting = projects.filter(p => p.d.stage === "review" && !p.d.approved).length;
   $("reviewCount").hidden = !waiting; $("reviewCount").textContent = waiting;
-  if (!db) { list.append(el("div", "empty", "Danh sách dự án chỉ có khi mở trang này trong app Claude (điện thoại hoặc máy tính).")); return; }
+  renderReport(); renderRepos();
+  if (!db) { list.append(el("div", "empty", "Bài toán từ khách xem và gửi trên app Claude (artifact Văn phòng AI).")); return; }
   if (!projects.length) {
     const e = el("div", "empty");
-    e.append(el("strong", null, "Chưa có dự án nào"), el("span", null, "Sau buổi gặp khách, dán bản tổng hợp vào \"Bài toán mới\". Văn phòng sẽ tạo repo GitHub và cho Lan (BA) bắt đầu."));
+    e.append(el("strong", null, "Chưa có bài toán mới nào"), el("span", null, "Sau buổi gặp khách, dán bản tổng hợp vào \"Bài toán mới\". Văn phòng sẽ tạo repo GitHub và cho Lan (BA) bắt đầu."));
     const b = el("button", "btn", "Thêm bài toán đầu tiên"); b.type = "button"; b.onclick = () => show("new"); e.append(b);
     list.append(e); return;
   }
@@ -512,7 +596,9 @@ function useLocal() {
       if (from && to) setTimeout(() => talk(from.id, to.id, e.edge.label), 300);
     }
   };
-  sourceNote = "Đang xem trực tiếp từ máy Mac. Dự án và bài toán mới dùng trên app Claude.";
+  sourceNote = "Đang xem trực tiếp từ máy Mac. Bài toán mới từ khách gửi trên app Claude.";
+  const loadRepos = () => fetch("/projects").then(r => r.json()).then(d => { repos = Array.isArray(d) ? d : []; renderProjects(); }).catch(() => {});
+  loadRepos(); setInterval(loadRepos, 300000);
 }
 
 async function useArtifact() {
@@ -527,6 +613,8 @@ async function useArtifact() {
     const d = s.exists ? s.data() : null;
     agents = Array.isArray(d?.agents) ? d.agents.map((a, i) => ({ key:a.key || "a" + i, ...a })) : [];
     logItems = Array.isArray(d?.log) ? d.log : [];
+    repos = Array.isArray(d?.projects) ? d.projects : [];
+    renderProjects();
     $("live").textContent = d?.updatedAt ? "cập nhật " + ago(d.updatedAt) : "chưa có dữ liệu";
     sourceNote = d?.updatedAt ? "Ảnh văn phòng do máy Mac gửi lên lúc " + clock(d.updatedAt) + ". Mở văn phòng trên Mac để xem trực tiếp từng giây." : "Máy Mac chưa gửi ảnh văn phòng lên lần nào.";
     refreshOffice();
