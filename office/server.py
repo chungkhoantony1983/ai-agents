@@ -40,7 +40,7 @@ def transcript_model(path):
 def agent_model(cwd, role):
     """Model named in the agent's frontmatter (project's own file wins), None for inherit/unknown."""
     if role == "agy":
-        return "gemini (agy)"
+        return os.environ.get("AGY_MODEL", "gemini-4-neon-medium")  # same default as handoff_to_agy.py
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", role or ""):
         return None
     for base in (os.path.join(cwd, ".claude", "agents"), os.path.expanduser("~/.claude/agents")):
@@ -254,7 +254,7 @@ def selftest():
     r = reduce({"hook_event_name": "SubagentStop", "session_id": "s1", "agent_id": "a1", "agent_type": "dev"})
     assert r["edge"]["to"] == "s1:main" and r["status"] == "done"
     assert reduce({"hook_event_name": "Stop", "session_id": "s2", "cwd": "/p/tt/.worktrees/issue-47"})["project"] == "tt"
-    assert agent_model("/nope", "../etc") is None and agent_model("/nope", "agy").startswith("gemini")
+    assert agent_model("/nope", "../etc") is None and agent_model("/nope", "agy").startswith("gemini-")
     apply(reduce(ev)); assert agents["s1:main"]["with"] == "dev"
     print("selftest ok")
 
