@@ -6,6 +6,7 @@ Stdlib only. Binds 127.0.0.1. Run: python3 office/server.py [--port 4317]
 import json
 import os
 import queue
+import re
 import sys
 import threading
 import time
@@ -20,6 +21,24 @@ lock = threading.Lock()
 agents = {}   # key "session:agent_id|main" -> state dict
 log = []      # recent events, newest last
 clients = []  # one queue per SSE connection
+models = {}   # session -> main model, from SessionStart
+
+
+def agent_model(cwd, role):
+    """Model named in the agent's frontmatter (project's own file wins), None for inherit/unknown."""
+    if role == "agy":
+        return "gemini (agy)"
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", role or ""):
+        return None
+    for base in (os.path.join(cwd, ".claude", "agents"), os.path.expanduser("~/.claude/agents")):
+        try:
+            with open(os.path.join(base, role + ".md")) as f:
+                head = f.read(4000).split("---")
+        except OSError:
+            continue
+        m = re.search(r"^model:\s*(\S+)", head[1] if len(head) > 2 else "", re.M)
+        return m.group(1) if m and m.group(1) != "inherit" else None
+    return None
 
 
 def short(text, n=70):
@@ -57,29 +76,35 @@ def reduce(ev):
     tool = ev.get("tool_name", "")
     inp = ev.get("tool_input") or {}
 
+    if kind == "SessionStart" and ev.get("model"):
+        models[session] = str(ev["model"])
+    out["model"] = models.get(session) if role == "main" else (agent_model(str(ev.get("cwd", "")), role) or models.get(session))
+
     if kind == "SessionStart":
-        out.update(status="idle", action="mở phiên " + str(ev.get("source", "")))
+        out.update(status="idle", action="mở phiên " + str(ev.get("source", "")), with_="")
     elif kind == "UserPromptSubmit" and str(ev.get("prompt", "")).lstrip().startswith("<"):
         out.update(status="working", action="nhận thông báo hệ thống")  # task notifications, not the user
     elif kind == "UserPromptSubmit":
-        out.update(status="working", action="nhận việc: " + short(ev.get("prompt"), 60),
+        out.update(status="working", action="nhận việc: " + short(ev.get("prompt"), 60), with_="Giám đốc",
                    edge={"from": "user", "to": key, "label": short(ev.get("prompt"), 40)})
     elif kind == "PreToolUse":
         out.update(status="working", action=describe(tool, inp))
         if tool in ("Agent", "Task"):
             out["edge"] = {"from": key, "to_role": inp.get("subagent_type") or "general-purpose",
                            "label": short(inp.get("description"), 40)}
+            out["with_"] = out["edge"]["to_role"]
         elif tool == "SendMessage" and inp.get("to"):
             out["edge"] = {"from": key, "to_role": str(inp["to"]), "label": short(inp.get("message"), 40)}
+            out["with_"] = str(inp["to"])
     elif kind == "SubagentStart":
-        out.update(status="working", action="bắt đầu")
+        out.update(status="working", action="bắt đầu", with_="main")
     elif kind == "SubagentStop":
-        out.update(status="done", action="xong, báo cáo",
+        out.update(status="done", action="xong, báo cáo", with_="main",
                    edge={"from": key, "to": main_key, "label": "báo cáo"})
     elif kind == "Notification":
         out.update(status="waiting", action="chờ bạn: " + short(ev.get("message"), 50))
     elif kind == "Stop":
-        out.update(status="idle", action="xong lượt")
+        out.update(status="idle", action="xong lượt", with_="")
     elif kind == "SessionEnd":
         out.update(status="gone", action="đóng phiên")
     else:
@@ -94,7 +119,10 @@ def apply(out):
             for k in [k for k in agents if k.startswith(sess)]:
                 del agents[k]
         else:
-            agents[out["key"]] = {k: out[k] for k in ("key", "role", "project", "status", "action", "t")}
+            prev = agents.get(out["key"], {})
+            # "with" = who this agent is talking to; kept until an event changes it
+            out["with"] = out.pop("with_") if "with_" in out else prev.get("with", "")
+            agents[out["key"]] = {k: out.get(k) for k in ("key", "role", "project", "status", "action", "t", "model", "with")}
         log.append(out)
         del log[:-200]
         for q in list(clients):
@@ -143,8 +171,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path in ("/", "/index.html"):
-            with open(os.path.join(HERE, "index.html"), "rb") as f:
-                body = f.read()
+            # same page as the phone artifact; the artifact host adds this skeleton itself
+            with open(os.path.join(HERE, "app.html"), "rb") as f:
+                body = (b'<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" '
+                        b'content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>' + f.read() + b"</body></html>")
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
@@ -187,6 +217,8 @@ def selftest():
     assert r["key"] == "s1:a1" and r["role"] == "dev" and r["action"] == "Read · c.py"
     r = reduce({"hook_event_name": "SubagentStop", "session_id": "s1", "agent_id": "a1", "agent_type": "dev"})
     assert r["edge"]["to"] == "s1:main" and r["status"] == "done"
+    assert agent_model("/nope", "../etc") is None and agent_model("/nope", "agy").startswith("gemini")
+    apply(reduce(ev)); assert agents["s1:main"]["with"] == "dev"
     print("selftest ok")
 
 

@@ -8,7 +8,7 @@ Thư viện vai trò (agent) và skill dùng chung cho mọi dự án Claude Cod
 |---------|----------|
 | `agents/` | `ba`, `dev`, `reviewer`, `tester`, `techlead`, `marketing`, viết chung, đọc bối cảnh từ `CLAUDE.md` của dự án |
 | `skills/team/` | `/team <yêu cầu>`: người điều phối tự chọn cấp S/M/L và giao việc cho đúng vai trò |
-| `office/` | Server nhỏ (chỉ Python có sẵn) + trang web văn phòng pixel |
+| `office/` | Server nhỏ (chỉ Python có sẵn) + `app.html`: một trang dùng chung cho văn phòng trên Mac (trực tiếp) và artifact trên điện thoại |
 | `install.py` | Tạo symlink và đăng ký hook |
 
 ## Cài đặt (một lần)
@@ -41,7 +41,8 @@ python3 ~/Documents/project/ai-agents/office/server.py
 
 rồi mở http://127.0.0.1:4317.
 
-- Mỗi phiên Claude Code (app hay terminal) là một **phòng**, đặt tên theo thư mục dự án. Bàn "Điều phối" là phiên chính, các bàn khác là subagent.
+- Ba phòng: **giám đốc** (bạn và Claude điều phối), **marketing**, **triển khai dự án** (BA Lan, Dev Minh, Reviewer Hùng, Tester Thảo, Tech Lead Quân, Agy). Mỗi nhân viên hiện tên, model, trạng thái, việc đang làm và đang trao đổi với ai; bấm vào để xem chi tiết.
+- Trên điện thoại (artifact `https://claude.ai/artifact/WTLgH93HcDzYzCCweohosV`) thanh nút nằm dưới, trên PC tab nằm trên. Artifact chỉ thấy ảnh văn phòng mỗi lần `/office-sync` chạy; trang trên Mac thì trực tiếp từng giây.
 - Bong bóng trên đầu là việc đang làm (`Read · CLAUDE.md`, `Bash · Run tests`…). Màn hình xanh = đang làm, `z` = rảnh, `!` vàng = đang chờ bạn duyệt.
 - Phong bì bay giữa các bàn: bạn giao việc cho Điều phối, Điều phối giao cho subagent, subagent báo cáo lại.
 - Hook chạy cho mọi phiên Claude Code trên máy. Khi server tắt, hook bỏ qua trong vòng 1 giây, không làm chậm Claude.

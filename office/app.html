@@ -1,0 +1,545 @@
+<title>Văn phòng AI</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+  /* Layout: app shell. PC = tabs in the header, content below. Phone (<760px) = same tabs pinned to the bottom as a dock.
+     Office tab: the scene (3 rooms, staff walking) on top, the staff list under it. */
+  :root {
+    --bg:#f3f4f8; --surface:#ffffff; --surface2:#eef0f6; --ink:#1c2130; --muted:#626b80; --line:#dce0ea; --accent:#5b45c9;
+    --ok:#1f8f55; --warn:#b7791f; --bad:#c2413b;
+    --wall:#d9dcea; --boss:#ead8bf; --mkt:#f1dbe6; --dev:#d9e4f2; --desk:#b98a5e; --desk2:#8f6542; --screen:#2b3140; --glow:#46d39a;
+    --f-ui:"Be Vietnam Pro", system-ui, sans-serif; --f-mono:"JetBrains Mono", ui-monospace, Menlo, monospace;
+    --fs-xxs:.66rem; --fs-xs:.74rem; --fs-s:.84rem; --fs-m:.95rem; --fs-l:1.12rem;
+    --dock-h:64px;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg:#11131a; --surface:#1a1e29; --surface2:#222736; --ink:#e7e9f1; --muted:#9aa2b4; --line:#2c3243; --accent:#a395ff;
+    --ok:#4cc38a; --warn:#e5b454; --bad:#f07a73;
+    --wall:#2a2f3f; --boss:#3a3126; --mkt:#3a2832; --dev:#232f40; --desk:#7d5c3f; --desk2:#5d432d; --screen:#0d1017; color-scheme:dark } }
+  :root[data-theme="dark"] {
+    --bg:#11131a; --surface:#1a1e29; --surface2:#222736; --ink:#e7e9f1; --muted:#9aa2b4; --line:#2c3243; --accent:#a395ff;
+    --ok:#4cc38a; --warn:#e5b454; --bad:#f07a73;
+    --wall:#2a2f3f; --boss:#3a3126; --mkt:#3a2832; --dev:#232f40; --desk:#7d5c3f; --desk2:#5d432d; --screen:#0d1017; color-scheme:dark }
+  html, body { margin:0; }
+  [hidden] { display:none !important; }
+  body { background:var(--bg); color:var(--ink); font-family:var(--f-ui); font-size:var(--fs-m); }
+  button { font:inherit; color:inherit; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+  .top { position:sticky; top:env(safe-area-inset-top, 0px); z-index:20; background:var(--surface); border-bottom:1px solid var(--line); }
+  body::before { content:""; position:fixed; inset:0 0 auto; height:env(safe-area-inset-top, 0px); z-index:30; background:var(--surface); }
+  .top-in { max-width:1180px; margin:0 auto; display:flex; align-items:center; gap:18px; padding-block:10px;
+            padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); }
+  .brand { font-family:var(--f-mono); font-weight:600; letter-spacing:.08em; font-size:var(--fs-l); white-space:nowrap; }
+  .live { font-family:var(--f-mono); font-size:var(--fs-xs); color:var(--muted); white-space:nowrap; margin-left:auto; }
+  .live b { color:var(--ok); }
+  .tabs { display:flex; gap:4px; }
+  .tabs button { border:0; background:none; padding:8px 12px; border-radius:8px; color:var(--muted); font-size:var(--fs-s); font-weight:600; display:flex; align-items:center; gap:6px; cursor:pointer; }
+  .tabs button svg { width:18px; height:18px; }
+  .tabs button[aria-selected="true"] { color:var(--accent); background:color-mix(in srgb, var(--accent) 12%, transparent); }
+  .tabs .count { font-family:var(--f-mono); font-size:var(--fs-xxs); background:var(--warn); color:#fff; border-radius:999px; padding:0 5px; }
+
+  main { max-width:1180px; margin:0 auto; padding-block:16px 32px;
+         padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); }
+  .view { display:grid; gap:16px; }
+  h2 { font-size:var(--fs-s); text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:4px 0 0; }
+  .note { font-size:var(--fs-s); color:var(--muted); }
+
+  /* phone: dock at the bottom */
+  @media (max-width:759px) {
+    .tabs { position:fixed; left:0; right:0; bottom:0; z-index:25; background:var(--surface); border-top:1px solid var(--line);
+            padding:6px max(8px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); }
+    .tabs button { flex:1; flex-direction:column; gap:2px; padding:6px 2px; font-size:var(--fs-xxs); }
+    .tabs button svg { width:22px; height:22px; }
+    main { padding-bottom:calc(var(--dock-h) + 24px + env(safe-area-inset-bottom, 0px)); }
+  }
+
+  /* scene */
+  .scene { display:grid; grid-template-columns:1fr 1fr 2fr; gap:12px; }
+  @media (max-width:959px) { .scene { grid-template-columns:1fr 1fr; } .room.r-dev { grid-column:1 / -1; } }
+  @media (max-width:559px) { .scene { grid-template-columns:1fr; } .char .say { max-width:96px; } }
+  .room { border-radius:10px; overflow:hidden; border:2px solid var(--line); background:var(--surface); display:grid; grid-template-rows:auto 1fr; min-width:0; }
+  .room .wall { background:var(--wall); padding:6px 10px; display:flex; align-items:center; gap:8px; border-bottom:3px solid var(--line); }
+  .room .wall strong { font-size:var(--fs-s); }
+  .room .wall span { margin-left:auto; font-family:var(--f-mono); font-size:var(--fs-xxs); color:var(--muted); }
+  .floor { position:relative; min-height:210px; }
+  .r-boss .floor { background:repeating-linear-gradient(90deg, var(--boss) 0 22px, color-mix(in srgb, var(--boss) 85%, var(--ink)) 22px 23px); }
+  .r-mkt .floor { background:radial-gradient(color-mix(in srgb, var(--mkt) 70%, var(--surface)) 1px, transparent 1.5px) 0 0/10px 10px, var(--mkt); }
+  .r-dev .floor { background:linear-gradient(var(--line) 1px, transparent 1px) 0 0/28px 28px, linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0/28px 28px, var(--dev); }
+  .desk { position:absolute; width:64px; height:16px; transform:translateX(-50%); background:var(--desk); border-bottom:5px solid var(--desk2); border-radius:3px; z-index:2; }
+  .desk::before { content:""; position:absolute; left:3px; top:-15px; width:24px; height:15px; background:var(--screen); border:2px solid #10131b; border-radius:2px; }
+  .desk.on::before { background:var(--glow); animation:flicker .4s steps(2) infinite; }
+  .desk.big { width:84px; }
+  .desk.big::before { left:4px; }
+  .plant { position:absolute; width:16px; height:16px; border-radius:50% 50% 40% 40%; background:#3e9b5f; z-index:1; }
+  .plant::after { content:""; position:absolute; left:3px; top:13px; width:10px; height:8px; background:#a0653d; border-radius:2px; }
+
+  .char { position:absolute; width:56px; margin-left:-28px; display:grid; justify-items:center; transition:left 1.8s linear, top 1.8s linear; z-index:3; cursor:pointer; border:0; background:none; padding:0; }
+  .char.seated { z-index:1; }
+  .char .sprite { position:relative; width:32px; height:40px; }
+  .char canvas { position:absolute; inset:0; image-rendering:pixelated; }
+  .char canvas.b { opacity:0; }
+  .char.walking canvas.a { animation:stepA .36s steps(1) infinite; }
+  .char.walking canvas.b { animation:stepB .36s steps(1) infinite; }
+  .char.st-working .sprite { animation:type .5s steps(2) infinite; }
+  .char .tag { font-size:var(--fs-xxs); font-weight:700; color:#fff; border-radius:3px; padding:0 5px; white-space:nowrap; position:relative; z-index:4; }
+  .char .say { position:absolute; bottom:calc(100% + 2px); left:50%; transform:translateX(-50%); width:max-content; max-width:118px;
+               background:var(--surface); color:var(--ink); border:1.5px solid var(--ink); border-radius:6px; padding:2px 6px; font-size:var(--fs-xxs); line-height:1.25; text-align:center; z-index:5; }
+  .char .say.l { left:0; transform:none; } .char .say.r { left:auto; right:0; transform:none; }
+  .char .say.l::after { left:20px; } .char .say.r::after { left:auto; right:20px; }
+  .char .say::after { content:""; position:absolute; top:100%; left:50%; margin-left:-4px; border:4px solid transparent; border-top-color:var(--ink); }
+  .char.st-waiting .say { border-color:var(--warn); color:var(--warn); }
+  .char.st-off .sprite, .char.st-idle .sprite { filter:saturate(.75); }
+  .char .dot { position:absolute; right:-2px; top:-2px; width:9px; height:9px; border-radius:50%; border:2px solid var(--surface); background:var(--muted); }
+  .st-working .dot { background:var(--ok); } .st-waiting .dot { background:var(--warn); } .st-done .dot { background:var(--accent); }
+  .envelope { position:fixed; z-index:40; pointer-events:none; font-size:var(--fs-xxs); background:var(--ink); color:var(--bg); padding:2px 7px; border-radius:4px;
+              transition:left 1s ease-in-out, top 1s ease-in-out, opacity .3s; white-space:nowrap; max-width:220px; overflow:hidden; text-overflow:ellipsis; }
+  @keyframes stepA { 0% { opacity:1 } 50% { opacity:0 } }
+  @keyframes stepB { 0% { opacity:0 } 50% { opacity:1 } }
+  @keyframes type { 50% { transform:translateY(-2px); } }
+  @keyframes flicker { 50% { background:color-mix(in srgb, var(--glow) 70%, #fff); } }
+  @media (prefers-reduced-motion: reduce) { .char { transition:none; } .char.walking canvas, .char.st-working .sprite, .desk.on::before { animation:none; } }
+
+  /* staff list */
+  .staff { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:10px; }
+  .card { display:grid; grid-template-columns:40px 1fr; gap:4px 10px; align-items:start; background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:10px 12px; text-align:left; cursor:pointer; min-width:0; }
+  .card canvas { width:32px; height:40px; image-rendering:pixelated; grid-row:span 3; }
+  .card .nm { font-weight:700; display:flex; gap:6px; align-items:baseline; flex-wrap:wrap; min-width:0; }
+  .card .nm small { font-weight:400; color:var(--muted); font-size:var(--fs-xs); }
+  .chips { display:flex; gap:5px; flex-wrap:wrap; }
+  .chip { font-family:var(--f-mono); font-size:var(--fs-xxs); border:1px solid var(--line); border-radius:999px; padding:1px 7px; color:var(--muted); white-space:nowrap; }
+  .chip.s-working { color:var(--ok); border-color:currentColor; } .chip.s-waiting { color:var(--warn); border-color:currentColor; } .chip.s-done { color:var(--accent); border-color:currentColor; }
+  .card .task { font-size:var(--fs-s); color:var(--muted); grid-column:2; overflow-wrap:anywhere; }
+  .card .task b { color:var(--ink); font-weight:600; }
+
+  /* projects */
+  .list { display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:12px; }
+  @media (max-width:559px) { .list, .staff { grid-template-columns:1fr; } }
+  .proj { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:14px; display:grid; gap:10px; min-width:0; }
+  .proj h3 { margin:0; font-size:var(--fs-m); text-wrap:balance; }
+  .proj .who { font-size:var(--fs-xs); color:var(--muted); }
+  .proj .sum { font-size:var(--fs-s); color:var(--muted); white-space:pre-wrap; max-height:4.4em; overflow:hidden; overflow-wrap:anywhere; }
+  .proj.open .sum { max-height:none; }
+  .track { display:grid; grid-template-columns:repeat(6, 1fr); gap:4px; }
+  .track span { height:6px; border-radius:3px; background:var(--line); }
+  .track span.done { background:var(--accent); } .track span.now { background:var(--warn); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .links { display:flex; gap:14px; flex-wrap:wrap; font-size:var(--fs-s); }
+  .links a { color:var(--accent); }
+  .btn { border:1.5px solid var(--ink); background:var(--ink); color:var(--bg); font-weight:600; padding:10px 14px; border-radius:10px; cursor:pointer; }
+  .btn.ghost { background:none; color:var(--ink); }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .empty { border:1.5px dashed var(--line); border-radius:12px; padding:24px 16px; text-align:center; color:var(--muted); display:grid; gap:12px; justify-items:center; }
+
+  form { display:grid; gap:12px; max-width:640px; }
+  label { display:grid; gap:6px; font-size:var(--fs-s); font-weight:600; }
+  input, textarea { font:inherit; font-weight:400; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:10px 12px; width:100%; box-sizing:border-box; }
+  textarea { min-height:220px; resize:vertical; }
+
+  .log { display:grid; gap:2px; }
+  .entry { display:grid; grid-template-columns:62px 1fr; gap:8px; padding:7px 0; border-bottom:1px dashed var(--line); font-size:var(--fs-s); min-width:0; }
+  .entry time { font-family:var(--f-mono); font-size:var(--fs-xs); color:var(--muted); }
+  .entry div { overflow-wrap:anywhere; }
+
+  .sheet { position:fixed; z-index:50; inset:auto 0 0 0; background:var(--surface); border-top:1px solid var(--line); border-radius:16px 16px 0 0;
+           padding:16px max(16px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); max-height:70vh; overflow:auto; display:grid; gap:12px; }
+  @media (min-width:760px) { .sheet { inset:auto 24px 24px auto; width:380px; border:1px solid var(--line); border-radius:14px; } }
+  .sheet header { display:flex; gap:12px; align-items:center; }
+  .sheet header canvas { width:48px; height:60px; image-rendering:pixelated; }
+  .sheet h3 { margin:0; }
+  .sheet dl { display:grid; grid-template-columns:auto 1fr; gap:6px 12px; margin:0; font-size:var(--fs-s); }
+  .sheet dt { color:var(--muted); } .sheet dd { margin:0; overflow-wrap:anywhere; }
+  .sheet .x { margin-left:auto; border:0; background:var(--surface2); border-radius:8px; padding:6px 10px; cursor:pointer; }
+  .scrim { position:fixed; inset:0; z-index:45; background:color-mix(in srgb, #000 30%, transparent); }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=JetBrains+Mono:wght@500;600&display=swap">
+
+<div class="top"><div class="top-in">
+  <span class="brand">VĂN PHÒNG AI</span>
+  <nav class="tabs" role="tablist" aria-label="Chức năng">
+    <button role="tab" id="t-office" aria-controls="v-office" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5"/></svg>Văn phòng</button>
+    <button role="tab" id="t-projects" aria-controls="v-projects" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 13h5M8 16h8"/></svg>Dự án <span class="count" id="reviewCount" hidden></span></button>
+    <button role="tab" id="t-new" aria-controls="v-new" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Bài toán mới</button>
+    <button role="tab" id="t-log" aria-controls="v-log" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Nhật ký</button>
+  </nav>
+  <span class="live" id="live">đang kết nối…</span>
+</div></div>
+
+<main>
+  <section class="view" id="v-office" role="tabpanel">
+    <div class="scene" id="scene">
+      <div class="room r-boss"><div class="wall"><strong>Phòng giám đốc</strong><span id="c-boss"></span></div><div class="floor" id="f-boss"></div></div>
+      <div class="room r-mkt"><div class="wall"><strong>Phòng marketing</strong><span id="c-mkt"></span></div><div class="floor" id="f-mkt"></div></div>
+      <div class="room r-dev"><div class="wall"><strong>Phòng triển khai dự án</strong><span id="c-dev"></span></div><div class="floor" id="f-dev"></div></div>
+    </div>
+    <h2>Nhân sự</h2>
+    <div class="staff" id="staff"></div>
+    <p class="note" id="officeNote"></p>
+  </section>
+
+  <section class="view" id="v-projects" role="tabpanel" hidden>
+    <div class="list" id="list"></div>
+  </section>
+
+  <section class="view" id="v-new" role="tabpanel" hidden>
+    <form id="form">
+      <label for="f-title">Tên dự án<input id="f-title" required maxlength="80" placeholder="VD: App đặt lịch cho tiệm nail"></label>
+      <label for="f-customer">Khách hàng<input id="f-customer" maxlength="80" placeholder="Tên khách hoặc công ty"></label>
+      <label for="f-summary">Bài toán (dán bản tổng hợp sau buổi gặp)
+        <textarea id="f-summary" required maxlength="20000" placeholder="Vấn đề của khách, ai sẽ dùng, tính năng cần có cho buổi demo, hạn chót, ràng buộc…"></textarea></label>
+      <div class="row"><button class="btn" type="submit" id="f-send">Gửi cho văn phòng</button><span class="note" id="f-msg"></span></div>
+      <p class="note">Lan (BA) phân tích và viết đề xuất MVP. Bạn duyệt ở tab Dự án, sau đó Minh (Dev) và Thảo (Tester) làm tiếp tới bản demo.</p>
+    </form>
+  </section>
+
+  <section class="view" id="v-log" role="tabpanel" hidden>
+    <div class="log" id="log"></div>
+  </section>
+</main>
+<div class="scrim" id="scrim" hidden></div>
+<section class="sheet" id="sheet" hidden aria-live="polite"></section>
+
+<script>
+// ---------- staff ----------
+const STAFF = {
+  director:  { name:"Bạn",    title:"Giám đốc",        room:"boss", shirt:"#7a4f2a", hair:"#2b1d12", model:"Con người" },
+  main:      { name:"Claude", title:"Điều phối",       room:"boss", shirt:"#6e56cf", hair:"#2b2140" },
+  marketing: { name:"Vy",     title:"Marketing",       room:"mkt",  shirt:"#e05aa8", hair:"#8a3f1f" },
+  ba:        { name:"Lan",    title:"BA",              room:"dev",  shirt:"#2f80ed", hair:"#4a3426" },
+  dev:       { name:"Minh",   title:"Dev",             room:"dev",  shirt:"#27ae60", hair:"#1b1b1b" },
+  reviewer:  { name:"Hùng",   title:"Reviewer",        room:"dev",  shirt:"#f2994a", hair:"#5b3410" },
+  tester:    { name:"Thảo",   title:"Tester",          room:"dev",  shirt:"#12a5a5", hair:"#2a2a2a" },
+  techlead:  { name:"Quân",   title:"Tech Lead",       room:"dev",  shirt:"#d64545", hair:"#555" },
+  agy:       { name:"Agy",    title:"Trợ lý dự phòng", room:"dev",  shirt:"#f5a623", hair:"#1b1b1b" },
+};
+const ALIAS = { "tech-lead":"techlead" };
+const ROSTER = ["director", "main", "marketing", "ba", "dev", "reviewer", "tester", "techlead", "agy"];
+const EXTRA = { Explore:"Tìm kiếm", Plan:"Lập kế hoạch", "general-purpose":"Trợ giúp", "":"Trợ giúp" };
+function staffOf(role) {
+  role = ALIAS[role] ?? role;
+  if (STAFF[role]) return { role, ...STAFF[role] };
+  return { role, name: EXTRA[role] ? "Phụ tá" : String(role), title: EXTRA[role] || "Nhân viên", room:"dev", shirt:"#8a94a6", hair:"#3b3b3b" };
+}
+const STATUS = { working:"Đang làm", waiting:"Chờ bạn", idle:"Rảnh", done:"Vừa xong", off:"Chưa có việc" };
+function modelName(m) {
+  if (!m) return "—";
+  m = String(m).replace(/\[.*?\]/g, "").replace(/^claude-/, "");
+  const r = m.match(/^(opus|sonnet|haiku|fable)(?:-(\d+))?(?:-(\d+))?/i);
+  if (r) return r[1][0].toUpperCase() + r[1].slice(1) + (r[2] ? " " + r[2] + (r[3] ? "." + r[3] : "") : "");
+  return m.startsWith("gemini") ? "Gemini" : m;
+}
+function withName(w) {
+  if (!w) return "";
+  if (w === "main") return "Claude (Điều phối)";
+  if (w === "Giám đốc") return "Bạn (Giám đốc)";
+  const s = staffOf(w); return s.name + " (" + s.title + ")";
+}
+
+// ---------- pixel sprites ----------
+const BODY = ["..HHHH..", ".HHHHHH.", ".HSSSSH.", ".SESSES.", "..SSSS..", ".BBBBBB.", "BBBTBBBB", "SBBTBBBS"];
+const LEGS = [[".LL..LL.", ".LL..LL."], ["..LL.LL.", ".LL...LL"]];
+function sprite(s, frame) {
+  const c = { H:s.hair, S:"#f1c7a3", E:"#1f2430", B:s.shirt, T:s.role === "director" ? "#c0392b" : s.shirt, L:"#3a4152" };
+  const cv = document.createElement("canvas"); cv.width = 32; cv.height = 40; const g = cv.getContext("2d");
+  [...BODY, ...LEGS[frame]].forEach((row, y) => [...row].forEach((ch, x) => { if (c[ch]) { g.fillStyle = c[ch]; g.fillRect(x * 4, y * 4, 4, 4); } }));
+  return cv;
+}
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const clock = t => new Date(typeof t === "number" ? t * 1000 : t).toLocaleTimeString("vi-VN", { hour:"2-digit", minute:"2-digit" });
+const ago = t => { if (!t) return ""; const m = Math.round((Date.now() - new Date(typeof t === "number" ? t * 1000 : t)) / 60000);
+  return m < 1 ? "vừa xong" : m < 60 ? m + " phút trước" : m < 1440 ? Math.round(m / 60) + " giờ trước" : new Date(t).toLocaleDateString("vi-VN"); };
+
+// ---------- tabs ----------
+const TABS = ["office", "projects", "new", "log"];
+function show(name) {
+  TABS.forEach(t => { $("t-" + t).setAttribute("aria-selected", t === name); $("v-" + t).hidden = t !== name; });
+  if (location.hash.slice(1) !== name) history.replaceState(null, "", "#" + name);
+  if (name === "office") requestAnimationFrame(layout);
+}
+TABS.forEach(t => $("t-" + t).addEventListener("click", () => show(t)));
+
+// ---------- office state ----------
+// people: id -> {id, staff, key (agent key or null), state:{status, action, model, with, project, t}, el, x, y, desk}
+const people = new Map();
+let agents = [], logItems = [], sourceNote = "";
+
+function buildPeople() {
+  // roster first (always present), active agent instances attach to them; extra instances get their own person
+  const want = new Map();
+  for (const r of ROSTER) want.set(r, { id:r, staff:staffOf(r), key:null, state:{ status: r === "director" ? "idle" : "off" } });
+  const byRole = {};
+  for (const a of agents) { const r = ALIAS[a.role] ?? (a.role || ""); (byRole[r] ||= []).push(a); }
+  for (const [r, list] of Object.entries(byRole)) {
+    list.sort((x, y) => (y.t || 0) - (x.t || 0));
+    list.forEach((a, i) => {
+      const base = want.get(r) && !want.get(r).key ? r : (r + "#" + a.key);
+      const st = staffOf(r);
+      const p = want.get(base) || { id:base, staff:{ ...st, name: want.has(r) || i ? st.name + " " + (i + 1) : st.name }, key:null };
+      p.key = a.key; p.state = a; want.set(base, p);
+    });
+  }
+  // keep DOM nodes of people that still exist
+  for (const [id, p] of people) if (!want.has(id)) { p.el?.remove(); p.card?.remove(); people.delete(id); }
+  for (const [id, p] of want) {
+    const cur = people.get(id);
+    if (cur) { cur.state = p.state; cur.key = p.key; cur.staff = p.staff; } else people.set(id, p);
+  }
+}
+
+function deskSlots(room, n) {
+  const floor = $("f-" + room), w = floor.clientWidth || 300;
+  const cols = Math.max(1, Math.min(n, Math.floor(w / 96)));
+  const rows = Math.ceil(n / cols);
+  floor.style.minHeight = Math.max(160, rows * 104 + 40) + "px";
+  return Array.from({ length:n }, (_, i) => ({ x: ((i % cols) + .5) / cols * 100, y: 78 + Math.floor(i / cols) * 104 }));
+}
+
+function layout() {
+  for (const room of ["boss", "mkt", "dev"]) {
+    const floor = $("f-" + room); if (!floor.clientWidth) continue;
+    const list = [...people.values()].filter(p => p.staff.room === room);
+    floor.querySelectorAll(".desk, .plant").forEach(d => d.remove());
+    const slots = deskSlots(room, list.length);
+    list.forEach((p, i) => {
+      p.desk = slots[i];
+      const d = el("div", "desk" + (p.id === "director" ? " big" : "") + (p.state.status === "working" ? " on" : ""));
+      d.style.left = p.desk.x + "%"; d.style.top = p.desk.y + "px"; floor.append(d);
+      if (!p.el) mount(p, floor);
+      else if (p.el.parentElement !== floor) floor.append(p.el);
+      paint(p);
+    });
+    const plant = el("div", "plant"); plant.style.right = "10px"; plant.style.top = "12px"; floor.append(plant);
+    const active = list.filter(p => p.state.status === "working" || p.state.status === "waiting").length;
+    $("c-" + room).textContent = list.length + " người · " + active + " đang làm";
+  }
+}
+
+function mount(p, floor) {
+  const b = el("button", "char"); b.type = "button"; b.setAttribute("aria-label", p.staff.name + ", " + p.staff.title);
+  const spr = el("div", "sprite"); const a = sprite(p.staff, 0), c = sprite(p.staff, 1); a.className = "a"; c.className = "b";
+  spr.append(a, c, el("span", "dot"));
+  const tag = el("span", "tag", p.staff.name); tag.style.background = p.staff.shirt;
+  b.append(el("span", "say"), tag, spr); // name above the head so a desk never hides it
+  b.addEventListener("click", () => openSheet(p.id));
+  p.el = b; floor.append(b);
+  moveTo(p, p.desk.x, seatY(p), true);
+}
+
+function moveTo(p, x, y, instant) {
+  const e = p.el; if (!e) return;
+  if (instant) { e.style.transition = "none"; requestAnimationFrame(() => (e.style.transition = "")); }
+  const dx = Math.abs((p.x ?? x) - x), dy = Math.abs((p.y ?? y) - y);
+  p.x = x; p.y = y; e.style.left = x + "%"; e.style.top = y + "px";
+  if (!instant && dx + dy > .5) { e.classList.add("walking"); clearTimeout(p.walkT); p.walkT = setTimeout(() => e.classList.remove("walking"), 1800); }
+}
+
+function seatY(p) { return p.desk.y - 44; } // legs end up behind the desk
+function paint(p) {
+  const s = p.state.status || "off", e = p.el; if (!e) return;
+  e.className = "char st-" + s + (e.classList.contains("walking") ? " walking" : "");
+  const say = e.querySelector(".say");
+  const text = s === "working" ? (p.talk || p.state.action) : s === "waiting" ? "Chờ bạn duyệt" : p.talk || "";
+  say.textContent = text ? trim(text, innerWidth < 560 ? 26 : 40) : ""; say.hidden = !text;
+  say.className = "say" + ((p.x ?? 50) < 22 ? " l" : (p.x ?? 50) > 78 ? " r" : ""); // keep bubbles inside the room
+  if (s === "working" || s === "waiting") { if (!p.away) { moveTo(p, p.desk.x, seatY(p)); e.classList.add("seated"); } }
+  else e.classList.remove("seated");
+}
+const trim = (t, n) => (t = String(t)).length > n ? t.slice(0, n - 1) + "…" : t;
+
+// idle staff wander inside their room
+setInterval(() => {
+  for (const p of people.values()) {
+    const s = p.state.status || "off";
+    if (!p.el || s === "working" || s === "waiting" || p.away || Math.random() < .55) continue;
+    const floor = p.el.parentElement; if (!floor) continue;
+    moveTo(p, 8 + Math.random() * 84, 30 + Math.random() * Math.max(40, floor.clientHeight - 80));
+  }
+}, 2600);
+
+// a message between two people: same room -> walk over; other room -> envelope
+function talk(fromId, toId, label) {
+  const a = people.get(fromId), b = people.get(toId); if (!a?.el || !b?.el) return;
+  a.talk = "→ " + b.staff.name + (label ? ": " + label : ""); paint(a);
+  if (a.el.parentElement === b.el.parentElement) {
+    a.away = true; moveTo(a, b.desk.x + (b.desk.x > 50 ? -12 : 12), seatY(b));
+    setTimeout(() => { a.away = false; a.talk = ""; moveTo(a, a.desk.x, seatY(a)); paint(a); }, 3200);
+  } else {
+    const r1 = a.el.getBoundingClientRect(), r2 = b.el.getBoundingClientRect();
+    const env = el("div", "envelope", "✉ " + (label || b.staff.name)); env.style.left = r1.left + "px"; env.style.top = r1.top + "px"; document.body.append(env);
+    requestAnimationFrame(() => requestAnimationFrame(() => { env.style.left = r2.left + "px"; env.style.top = r2.top + "px"; }));
+    setTimeout(() => { env.style.opacity = 0; setTimeout(() => env.remove(), 400); }, 1600);
+    setTimeout(() => { a.talk = ""; paint(a); }, 3200);
+  }
+}
+const personByKey = key => [...people.values()].find(p => p.key === key);
+const personByRole = (role, sid) => [...people.values()].filter(p => p.staff.role === (ALIAS[role] ?? role)).sort((x, y) =>
+  ((y.key || "").startsWith(sid) - (x.key || "").startsWith(sid)) || ((y.state.t || 0) - (x.state.t || 0)))[0];
+
+// ---------- staff list ----------
+function renderStaff() {
+  const box = $("staff"), order = { working:0, waiting:1, done:2, idle:3, off:4 };
+  const list = [...people.values()].sort((a, b) => (order[a.state.status || "off"] - order[b.state.status || "off"]) || ROSTER.indexOf(a.staff.role) - ROSTER.indexOf(b.staff.role));
+  box.textContent = "";
+  for (const p of list) {
+    const s = p.state.status || "off", c = el("button", "card"); c.type = "button";
+    c.append(sprite(p.staff, 0));
+    const nm = el("div", "nm"); nm.append(el("span", null, p.staff.name), el("small", null, p.staff.title)); c.append(nm);
+    const chips = el("div", "chips");
+    chips.append(el("span", "chip s-" + s, STATUS[s] || s), el("span", "chip", p.id === "director" ? "Con người" : modelName(p.state.model)));
+    if (p.state.project) chips.append(el("span", "chip", p.state.project));
+    c.append(chips);
+    const task = el("div", "task");
+    if (p.state.with && (s === "working" || s === "done")) { task.append("Trao đổi với "); task.append(el("b", null, withName(p.state.with))); task.append(". "); }
+    task.append(s === "off" ? "Chưa được giao việc." : p.id === "director" ? "Giao việc và duyệt đề xuất." : (p.state.action || ""));
+    c.append(task);
+    c.addEventListener("click", () => openSheet(p.id));
+    box.append(c);
+  }
+}
+
+// ---------- detail sheet ----------
+function openSheet(id) {
+  const p = people.get(id); if (!p) return;
+  const s = p.state.status || "off", sh = $("sheet"); sh.textContent = "";
+  const hd = el("header"); const cv = sprite(p.staff, 0); hd.append(cv);
+  const t = el("div"); t.append(el("h3", null, p.staff.name), el("div", "note", p.staff.title)); hd.append(t);
+  const x = el("button", "x", "Đóng"); x.type = "button"; x.onclick = closeSheet; hd.append(x); sh.append(hd);
+  const dl = el("dl");
+  const row = (k, v) => { if (v) dl.append(el("dt", null, k), el("dd", null, v)); };
+  row("Trạng thái", STATUS[s] || s); row("Model", p.id === "director" ? "Con người" : modelName(p.state.model));
+  row("Dự án", p.state.project); row("Đang làm", s === "off" ? "" : p.state.action);
+  row("Trao đổi với", withName(p.state.with)); row("Cập nhật", p.state.t ? ago(p.state.t) : "");
+  sh.append(dl);
+  const recent = logItems.filter(e => p.key && e.key === p.key).slice(-6).reverse();
+  if (recent.length) { sh.append(el("h2", null, "Việc gần đây")); const lg = el("div", "log"); recent.forEach(e => lg.append(entry(e))); sh.append(lg); }
+  sh.hidden = false; $("scrim").hidden = false; x.focus();
+}
+function closeSheet() { $("sheet").hidden = true; $("scrim").hidden = true; }
+$("scrim").onclick = closeSheet;
+addEventListener("keydown", e => { if (e.key === "Escape") closeSheet(); });
+
+// ---------- log ----------
+function entry(e) {
+  const d = el("div", "entry"); d.append(el("time", null, clock(e.t)));
+  const st = staffOf(e.role === "main" ? "main" : e.role || "");
+  const txt = el("div"); txt.append(el("b", null, st.name + " · " + st.title + " "), el("span", "note", (e.project || "") + " "), document.createElement("br"), e.action || "");
+  d.append(txt); return d;
+}
+function renderLog() {
+  const box = $("log"); box.textContent = "";
+  const items = logItems.slice(-120).reverse();
+  if (!items.length) box.append(el("div", "empty", "Chưa có hoạt động nào."));
+  items.forEach(e => box.append(entry(e)));
+}
+
+function refreshOffice() { buildPeople(); layout(); renderStaff(); if (!$("v-log").hidden) renderLog(); $("officeNote").textContent = sourceNote; }
+addEventListener("resize", () => { clearTimeout(window._rz); window._rz = setTimeout(layout, 200); });
+
+// ---------- projects (artifact only) ----------
+const STAGES = [["new","Mới"],["ba","BA phân tích"],["review","Chờ bạn duyệt"],["dev","Dev đang làm"],["test","Kiểm thử"],["mvp","MVP sẵn sàng"]];
+const STAGE_NAME = Object.fromEntries([...STAGES, ["error","Bị kẹt"]]);
+let db = null, projects = [];
+function renderProjects() {
+  const list = $("list"); list.textContent = "";
+  const waiting = projects.filter(p => p.d.stage === "review" && !p.d.approved).length;
+  $("reviewCount").hidden = !waiting; $("reviewCount").textContent = waiting;
+  if (!db) { list.append(el("div", "empty", "Danh sách dự án chỉ có khi mở trang này trong app Claude (điện thoại hoặc máy tính).")); return; }
+  if (!projects.length) {
+    const e = el("div", "empty");
+    e.append(el("strong", null, "Chưa có dự án nào"), el("span", null, "Sau buổi gặp khách, dán bản tổng hợp vào \"Bài toán mới\". Văn phòng sẽ tạo repo GitHub và cho Lan (BA) bắt đầu."));
+    const b = el("button", "btn", "Thêm bài toán đầu tiên"); b.type = "button"; b.onclick = () => show("new"); e.append(b);
+    list.append(e); return;
+  }
+  for (const p of projects) {
+    const d = p.d, card = el("article", "proj"), idx = STAGES.findIndex(s => s[0] === d.stage);
+    card.append(el("h3", null, d.title || "(chưa đặt tên)"), el("div", "who", [d.customer, ago(d.updatedAt || d.createdAt)].filter(Boolean).join(" · ")));
+    const track = el("div", "track");
+    STAGES.forEach((s, i) => { const sp = el("span"); sp.title = s[1]; if (i < idx || d.stage === "mvp") sp.className = "done"; else if (i === idx) sp.className = "now"; track.append(sp); });
+    card.append(track);
+    const st = el("div", "row");
+    st.append(el("span", "chip " + (d.stage === "review" ? "s-waiting" : d.stage === "mvp" ? "s-working" : d.stage === "error" ? "s-waiting" : "s-done"), STAGE_NAME[d.stage] || d.stage));
+    if (d.note) st.append(el("span", "note", d.note)); card.append(st);
+    const links = el("div", "links");
+    for (const [k, label] of [["repo","Repo GitHub"],["dr","Đề xuất của BA"],["demo","Mở bản demo"]])
+      if (typeof d[k] === "string" && d[k].startsWith("https://")) { const a = el("a", null, label); a.href = d[k]; a.target = "_blank"; a.rel = "noopener"; links.append(a); }
+    if (links.children.length) card.append(links);
+    card.append(el("div", "sum", d.summary || ""));
+    const row = el("div", "row");
+    const more = el("button", "btn ghost", "Xem bài toán"); more.type = "button";
+    more.onclick = () => { card.classList.toggle("open"); more.textContent = card.classList.contains("open") ? "Thu gọn" : "Xem bài toán"; };
+    row.append(more);
+    if (d.stage === "review" && !d.approved) {
+      const ok = el("button", "btn", "Duyệt, cho Dev làm"); ok.type = "button";
+      ok.onclick = async () => { ok.disabled = true;
+        try { await db.doc(p.ref).update({ approved:true, approvedAt:new Date().toISOString(), note:"Đã duyệt, chờ máy Mac nhận" }); }
+        catch { ok.disabled = false; ok.textContent = "Chưa lưu được, bấm lại"; } };
+      row.append(ok);
+    } else if (d.approved && d.stage === "review") row.append(el("span", "note", "Đã duyệt, chờ máy Mac nhận"));
+    card.append(row); list.append(card);
+  }
+}
+
+$("form").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  if (!db) { $("f-msg").textContent = "Mở trang này trong app Claude để gửi bài toán."; return; }
+  const btn = $("f-send"); btn.disabled = true; $("f-msg").textContent = "Đang gửi…";
+  const now = new Date().toISOString();
+  try {
+    await db.collection("requests").add({ title:$("f-title").value.trim(), customer:$("f-customer").value.trim(), summary:$("f-summary").value.trim(),
+      stage:"new", approved:false, createdAt:now, updatedAt:now, note:"Chờ máy Mac nhận việc" });
+    $("form").reset(); $("f-msg").textContent = "Đã gửi. Theo dõi ở tab Dự án."; show("projects");
+  } catch (e) { $("f-msg").textContent = e?.code === "quota_exceeded" ? "Kho đầy, hãy xoá bớt dự án cũ." : "Chưa gửi được, thử lại."; }
+  btn.disabled = false;
+});
+
+// ---------- data sources ----------
+function useLocal() {
+  // the page is served by office/server.py on this Mac: live events over SSE
+  const es = new EventSource("/stream");
+  es.onopen = () => { $("live").innerHTML = "<b>●</b> trực tiếp trên máy này"; };
+  es.onerror = () => { $("live").textContent = "mất kết nối, đang thử lại…"; };
+  es.onmessage = m => {
+    const e = JSON.parse(m.data);
+    if (e.kind === "snapshot") { agents = e.agents; logItems = e.log; refreshOffice(); return; }
+    const sid = e.key.split(":")[0];
+    if (e.status === "gone") agents = agents.filter(a => !a.key.startsWith(sid + ":"));
+    else { agents = agents.filter(a => a.key !== e.key); agents.push({ key:e.key, role:e.role, project:e.project, status:e.status, action:e.action, t:e.t, model:e.model, with:e.with }); }
+    logItems.push(e); logItems = logItems.slice(-200);
+    refreshOffice();
+    if (e.edge) {
+      const from = e.edge.from === "user" ? people.get("director") : personByKey(e.edge.from);
+      const to = e.edge.to ? personByKey(e.edge.to) : personByRole(e.edge.to_role, sid);
+      if (from && to) setTimeout(() => talk(from.id, to.id, e.edge.label), 300);
+    }
+  };
+  sourceNote = "Đang xem trực tiếp từ máy Mac. Dự án và bài toán mới dùng trên app Claude.";
+}
+
+async function useArtifact() {
+  $("live").textContent = "đang tải…";
+  const timer = setTimeout(() => { $("live").textContent = "chưa kết nối được"; }, 10000);
+  db.collection("requests").orderBy("createdAt", "desc").limit(50).onSnapshot(s => {
+    if (!s.metadata.fromCache) clearTimeout(timer);
+    projects = s.docs.filter(d => d.exists).map(d => ({ ref:"requests/" + d.id, d:d.data() })); // snapshots are frozen
+    renderProjects();
+  }, () => { clearTimeout(timer); $("live").textContent = "mất kết nối"; });
+  db.doc("office/now").onSnapshot(s => {
+    const d = s.exists ? s.data() : null;
+    agents = Array.isArray(d?.agents) ? d.agents.map((a, i) => ({ key:a.key || "a" + i, ...a })) : [];
+    logItems = Array.isArray(d?.log) ? d.log : [];
+    $("live").textContent = d?.updatedAt ? "cập nhật " + ago(d.updatedAt) : "chưa có dữ liệu";
+    sourceNote = d?.updatedAt ? "Ảnh văn phòng do máy Mac gửi lên lúc " + clock(d.updatedAt) + ". Mở văn phòng trên Mac để xem trực tiếp từng giây." : "Máy Mac chưa gửi ảnh văn phòng lên lần nào.";
+    refreshOffice();
+  }, () => {});
+}
+
+show(TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "office");
+refreshOffice(); renderProjects(); renderLog();
+$("t-log").addEventListener("click", renderLog);
+(async () => {
+  db = window.claude?.use ? await claude.use("db") : null;
+  if (db) return useArtifact();
+  if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) return useLocal();
+  $("live").textContent = "chỉ xem"; $("f-send").disabled = true; renderProjects();
+})();
+</script>

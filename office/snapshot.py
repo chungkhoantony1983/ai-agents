@@ -9,14 +9,15 @@ import sys
 import urllib.request
 
 out = sys.argv[1]
-agents = []
+agents, log = [], []
 try:
     with urllib.request.urlopen("http://127.0.0.1:4317/stream", timeout=3) as r:
         line = r.readline().decode()  # first SSE line is the snapshot
     data = json.loads(line.split("data: ", 1)[1])
-    agents = [{k: a.get(k) or "" for k in ("project", "role", "status", "action")} for a in data["agents"]]
+    agents = [{k: a.get(k) or "" for k in ("key", "project", "role", "status", "action", "model", "with", "t")} for a in data["agents"]]
+    log = [{k: e.get(k) or "" for k in ("key", "project", "role", "action", "t")} for e in data["log"][-40:]]
 except (OSError, ValueError, IndexError, KeyError):
     pass
 with open(out, "w") as f:
-    json.dump({"updatedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(), "agents": agents}, f, ensure_ascii=False)
+    json.dump({"updatedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(), "agents": agents, "log": log}, f, ensure_ascii=False)
 print(len(agents))
