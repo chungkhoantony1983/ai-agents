@@ -26,6 +26,17 @@ clients = []  # one queue per SSE connection
 models = {}   # session -> main model, from SessionStart
 
 
+def transcript_model(path):
+    """Model of a session that started before the office did: the last one named in its transcript."""
+    try:
+        with open(path, "rb") as f:
+            f.seek(max(0, os.path.getsize(path) - 400_000))
+            found = re.findall(rb'"model":"(claude-[^"]+)"', f.read())
+        return found[-1].decode() if found else None
+    except OSError:
+        return None
+
+
 def agent_model(cwd, role):
     """Model named in the agent's frontmatter (project's own file wins), None for inherit/unknown."""
     if role == "agy":
@@ -82,6 +93,8 @@ def reduce(ev):
 
     if kind == "SessionStart" and ev.get("model"):
         models[session] = str(ev["model"])
+    elif session not in models and ev.get("transcript_path"):
+        models[session] = transcript_model(str(ev["transcript_path"]))
     out["model"] = models.get(session) if role == "main" else (agent_model(str(ev.get("cwd", "")), role) or models.get(session))
 
     if kind == "SessionStart":

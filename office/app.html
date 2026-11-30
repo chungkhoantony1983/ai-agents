@@ -81,6 +81,7 @@
   .char.walking canvas.a { animation:stepA .36s steps(1) infinite; }
   .char.walking canvas.b { animation:stepB .36s steps(1) infinite; }
   .char.st-working .sprite { animation:type .5s steps(2) infinite; }
+  .char .mdl { font-family:var(--f-mono); font-size:var(--fs-xxs); line-height:1.2; color:var(--ink); background:color-mix(in srgb, var(--surface) 85%, transparent); border-radius:3px; padding:0 4px; white-space:nowrap; position:relative; z-index:4; }
   .char .tag { font-size:var(--fs-xxs); font-weight:700; color:#fff; border-radius:3px; padding:0 5px; white-space:nowrap; position:relative; z-index:4; }
   .char .say { position:absolute; bottom:calc(100% + 2px); left:50%; transform:translateX(-50%); width:max-content; max-width:118px;
                background:var(--surface); color:var(--ink); border:1.5px solid var(--ink); border-radius:6px; padding:2px 6px; font-size:var(--fs-xxs); line-height:1.25; text-align:center; z-index:5; }
@@ -215,14 +216,14 @@
 // ---------- staff ----------
 const STAFF = {
   director:  { name:"Bạn",    title:"Giám đốc",        room:"boss", shirt:"#7a4f2a", hair:"#2b1d12", model:"Con người" },
-  main:      { name:"Claude", title:"PM",              room:"boss", shirt:"#6e56cf", hair:"#2b2140" },
-  marketing: { name:"Vy",     title:"Marketing",       room:"biz",  shirt:"#e05aa8", hair:"#8a3f1f" },
-  ba:        { name:"Lan",    title:"BA",              room:"biz",  shirt:"#2f80ed", hair:"#4a3426" },
-  dev:       { name:"Minh",   title:"Dev",             room:"dev",  shirt:"#27ae60", hair:"#1b1b1b" },
-  reviewer:  { name:"Hùng",   title:"Reviewer",        room:"dev",  shirt:"#f2994a", hair:"#5b3410" },
-  tester:    { name:"Thảo",   title:"Tester",          room:"dev",  shirt:"#12a5a5", hair:"#2a2a2a" },
-  techlead:  { name:"Quân",   title:"Tech Lead",       room:"dev",  shirt:"#d64545", hair:"#555" },
-  agy:       { name:"Agy",    title:"Trợ lý dự phòng", room:"dev",  shirt:"#f5a623", hair:"#1b1b1b" },
+  main:      { name:"Claude", title:"PM",              room:"boss", shirt:"#6e56cf", hair:"#2b2140", model:"sonnet" },
+  marketing: { name:"Vy",     title:"Marketing",       room:"biz",  shirt:"#e05aa8", hair:"#8a3f1f", model:"sonnet" },
+  ba:        { name:"Lan",    title:"BA",              room:"biz",  shirt:"#2f80ed", hair:"#4a3426", model:"opus" },
+  dev:       { name:"Minh",   title:"Dev",             room:"dev",  shirt:"#27ae60", hair:"#1b1b1b", model:"sonnet" },
+  reviewer:  { name:"Hùng",   title:"Reviewer",        room:"dev",  shirt:"#f2994a", hair:"#5b3410", model:"opus" },
+  tester:    { name:"Thảo",   title:"Tester",          room:"dev",  shirt:"#12a5a5", hair:"#2a2a2a", model:"sonnet" },
+  techlead:  { name:"Quân",   title:"Tech Lead",       room:"dev",  shirt:"#d64545", hair:"#555", model:"opus" },
+  agy:       { name:"Agy",    title:"Trợ lý dự phòng", room:"dev",  shirt:"#f5a623", hair:"#1b1b1b", model:"gemini" },
 };
 const ALIAS = { "tech-lead":"techlead" };
 const ROSTER = ["director", "main", "ba", "marketing", "dev", "reviewer", "tester", "techlead", "agy"];
@@ -233,6 +234,7 @@ function staffOf(role) {
   return { role, name: EXTRA[role] ? "Phụ tá" : String(role), title: EXTRA[role] || "Nhân viên", room:"dev", shirt:"#8a94a6", hair:"#3b3b3b" };
 }
 const STATUS = { working:"Đang làm", waiting:"Chờ bạn", idle:"Rảnh", done:"Vừa xong", off:"Chưa có việc" };
+const modelOf = p => modelName(p.state.model || p.staff.model); // live model, else the agent file default
 function modelName(m) {
   if (!m) return "—";
   m = String(m).replace(/\[.*?\]/g, "").replace(/^claude-/, "");
@@ -332,7 +334,7 @@ function mount(p, floor) {
   const spr = el("div", "sprite"); const a = sprite(p.staff, 0), c = sprite(p.staff, 1); a.className = "a"; c.className = "b";
   spr.append(a, c, el("span", "dot"));
   const tag = el("span", "tag", p.staff.name); tag.style.background = p.staff.shirt;
-  b.append(el("span", "say"), tag, spr); // name above the head so a desk never hides it
+  b.append(el("span", "say"), tag, el("span", "mdl"), spr); // name + model above the head so a desk never hides them
   b.addEventListener("click", () => openSheet(p.id));
   p.el = b; floor.append(b);
   moveTo(p, p.desk.x, seatY(p), true);
@@ -346,12 +348,13 @@ function moveTo(p, x, y, instant) {
   if (!instant && dx + dy > .5) { e.classList.add("walking"); clearTimeout(p.walkT); p.walkT = setTimeout(() => e.classList.remove("walking"), 1800); }
 }
 
-function seatY(p) { return p.desk.y - 44; } // legs end up behind the desk
+function seatY(p) { return p.desk.y - 58; } // name + model + body above the desk, legs behind it
 function paint(p) {
   const s = p.state.status || "off", e = p.el; if (!e) return;
   e.className = "char st-" + s + (e.classList.contains("walking") ? " walking" : "");
   const say = e.querySelector(".say");
   const text = s === "working" ? (p.talk || p.state.action) : s === "waiting" ? "Chờ bạn duyệt" : p.talk || (p.staff.role === "main" ? pmLine() : "");
+  e.querySelector(".mdl").textContent = modelOf(p);
   say.textContent = text ? trim(text, innerWidth < 560 ? 26 : 40) : ""; say.hidden = !text;
   say.className = "say" + ((p.x ?? 50) < 22 ? " l" : (p.x ?? 50) > 78 ? " r" : ""); // keep bubbles inside the room
   if (s === "working" || s === "waiting") { if (!p.away) { moveTo(p, p.desk.x, seatY(p)); e.classList.add("seated"); } }
@@ -398,7 +401,7 @@ function renderStaff() {
     c.append(sprite(p.staff, 0));
     const nm = el("div", "nm"); nm.append(el("span", null, p.staff.name), el("small", null, p.staff.title)); c.append(nm);
     const chips = el("div", "chips");
-    chips.append(el("span", "chip s-" + s, STATUS[s] || s), el("span", "chip", p.id === "director" ? "Con người" : modelName(p.state.model)));
+    chips.append(el("span", "chip s-" + s, STATUS[s] || s), el("span", "chip", modelOf(p)));
     if (p.state.project) chips.append(el("span", "chip", p.state.project));
     c.append(chips);
     const task = el("div", "task");
@@ -420,7 +423,7 @@ function openSheet(id) {
   const x = el("button", "x", "Đóng"); x.type = "button"; x.onclick = closeSheet; hd.append(x); sh.append(hd);
   const dl = el("dl");
   const row = (k, v) => { if (v) dl.append(el("dt", null, k), el("dd", null, v)); };
-  row("Trạng thái", STATUS[s] || s); row("Model", p.id === "director" ? "Con người" : modelName(p.state.model));
+  row("Trạng thái", STATUS[s] || s); row("Model", modelOf(p));
   row("Dự án", p.state.project); row("Đang làm", s === "off" ? "" : p.state.action);
   row("Trao đổi với", withName(p.state.with)); row("Cập nhật", p.state.t ? ago(p.state.t) : "");
   sh.append(dl);
