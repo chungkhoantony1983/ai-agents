@@ -92,8 +92,7 @@
   .char.st-off .sprite, .char.st-idle .sprite { filter:saturate(.75); }
   .char .dot { position:absolute; right:-2px; top:-2px; width:9px; height:9px; border-radius:50%; border:2px solid var(--surface); background:var(--muted); }
   .st-working .dot { background:var(--ok); } .st-waiting .dot { background:var(--warn); } .st-done .dot { background:var(--accent); }
-  .envelope { position:fixed; z-index:40; pointer-events:none; font-size:var(--fs-xxs); background:var(--ink); color:var(--bg); padding:2px 7px; border-radius:4px;
-              transition:left 1s ease-in-out, top 1s ease-in-out, opacity .3s; white-space:nowrap; max-width:220px; overflow:hidden; text-overflow:ellipsis; }
+  .char.ghost { z-index:15; pointer-events:none; }
   @keyframes stepA { 0% { opacity:1 } 50% { opacity:0 } }
   @keyframes stepB { 0% { opacity:0 } 50% { opacity:1 } }
   @keyframes type { 50% { transform:translateY(-2px); } }
@@ -350,7 +349,11 @@ function moveTo(p, x, y, instant) {
   if (instant) { e.style.transition = "none"; requestAnimationFrame(() => (e.style.transition = "")); }
   const dx = Math.abs((p.x ?? x) - x), dy = Math.abs((p.y ?? y) - y);
   p.x = x; p.y = y; e.style.left = x + "%"; e.style.top = y + "px";
-  if (!instant && dx + dy > .5) { e.classList.add("walking"); clearTimeout(p.walkT); p.walkT = setTimeout(() => e.classList.remove("walking"), 1800); }
+  if (!instant && dx + dy > .5) {
+    e.classList.add("walking"); e.classList.remove("seated");
+    clearTimeout(p.walkT);
+    p.walkT = setTimeout(() => { e.classList.remove("walking"); if (!p.away) e.classList.add("seated"); }, 1800);
+  }
 }
 
 function seatY(p) { return p.desk.y - 58; } // name + model + body above the desk, legs behind it
@@ -362,34 +365,41 @@ function paint(p) {
   e.querySelector(".mdl").textContent = modelOf(p);
   say.textContent = text ? trim(text, innerWidth < 560 ? 26 : 40) : ""; say.hidden = !text;
   say.className = "say" + ((p.x ?? 50) < 22 ? " l" : (p.x ?? 50) > 78 ? " r" : ""); // keep bubbles inside the room
-  if (s === "working" || s === "waiting") { if (!p.away) { moveTo(p, p.desk.x, seatY(p)); e.classList.add("seated"); } }
-  else e.classList.remove("seated");
+  if (!p.away) {
+    if (p.x !== p.desk.x || p.y !== seatY(p)) moveTo(p, p.desk.x, seatY(p), !e.classList.contains("walking"));
+    e.classList.toggle("seated", !e.classList.contains("walking"));
+  } else {
+    e.classList.remove("seated");
+  }
 }
 const trim = (t, n) => (t = String(t)).length > n ? t.slice(0, n - 1) + "…" : t;
 
-// idle staff wander inside their room
-setInterval(() => {
-  for (const p of people.values()) {
-    const s = p.state.status || "off";
-    if (!p.el || s === "working" || s === "waiting" || p.away || Math.random() < .55) continue;
-    const floor = p.el.parentElement; if (!floor) continue;
-    moveTo(p, 8 + Math.random() * 84, 30 + Math.random() * Math.max(40, floor.clientHeight - 80));
-  }
-}, 2600);
-
-// a message between two people: same room -> walk over; other room -> envelope
+// a message between two people: same room -> walk over to discuss then return; other room -> envelope
 function talk(fromId, toId, label) {
-  const a = people.get(fromId), b = people.get(toId); if (!a?.el || !b?.el) return;
-  a.talk = "→ " + b.staff.name + (label ? ": " + label : ""); paint(a);
+  const a = people.get(fromId), b = people.get(toId); if (!a?.el || !b?.el || a === b) return;
+  a.talk = "→ " + b.staff.name + (label ? ": " + label : "");
+  clearTimeout(a.talkT);
   if (a.el.parentElement === b.el.parentElement) {
-    a.away = true; moveTo(a, b.desk.x + (b.desk.x > 50 ? -12 : 12), seatY(b));
-    setTimeout(() => { a.away = false; a.talk = ""; moveTo(a, a.desk.x, seatY(a)); paint(a); }, 3200);
+    a.away = true; paint(a);
+    moveTo(a, b.desk.x + (b.desk.x > 50 ? -12 : 12), seatY(b));
+    a.talkT = setTimeout(() => { a.away = false; a.talk = ""; moveTo(a, a.desk.x, seatY(a)); paint(a); }, 3200);
   } else {
-    const r1 = a.el.getBoundingClientRect(), r2 = b.el.getBoundingClientRect();
-    const env = el("div", "envelope", "✉ " + (label || b.staff.name)); env.style.left = r1.left + "px"; env.style.top = r1.top + "px"; document.body.append(env);
-    requestAnimationFrame(() => requestAnimationFrame(() => { env.style.left = r2.left + "px"; env.style.top = r2.top + "px"; }));
-    setTimeout(() => { env.style.opacity = 0; setTimeout(() => env.remove(), 400); }, 1600);
-    setTimeout(() => { a.talk = ""; paint(a); }, 3200);
+    // other room: the character leaves the desk, walks across the page to the colleague, then walks back
+    a.away = true; paint(a);
+    a.ghost?.remove();
+    const g = a.ghost = el("div", "char ghost walking"), spr = el("div", "sprite");
+    const f0 = sprite(a.staff, 0), f1 = sprite(a.staff, 1); f0.className = "a"; f1.className = "b"; spr.append(f0, f1);
+    const tag = el("span", "tag", a.staff.name); tag.style.background = a.staff.shirt;
+    g.append(el("span", "say", trim(a.talk, 40)), tag, spr);
+    // page coordinates, so scrolling during the walk does not matter
+    const place = (node, dx) => { const r = node.getBoundingClientRect(); g.style.left = (r.left + r.width / 2 + scrollX + dx) + "px"; g.style.top = (r.top + scrollY) + "px"; };
+    place(a.el, 0); document.body.append(g); a.el.style.visibility = "hidden";
+    requestAnimationFrame(() => requestAnimationFrame(() => place(b.el, -44)));
+    setTimeout(() => g.classList.remove("walking"), 1800);
+    a.talkT = setTimeout(() => {
+      g.classList.add("walking"); place(a.el, 0);
+      a.talkT = setTimeout(() => { g.remove(); a.el.style.visibility = ""; a.away = false; a.talk = ""; paint(a); }, 1800);
+    }, 3200);
   }
 }
 const personByKey = key => [...people.values()].find(p => p.key === key);
@@ -626,6 +636,14 @@ async function useArtifact() {
     $("live").textContent = d?.updatedAt ? "cập nhật " + ago(d.updatedAt) : "chưa có dữ liệu";
     sourceNote = d?.updatedAt ? "Ảnh văn phòng do máy Mac gửi lên lúc " + clock(d.updatedAt) + ". Mở văn phòng trên Mac để xem trực tiếp từng giây." : "Máy Mac chưa gửi ảnh văn phòng lên lần nào.";
     refreshOffice();
+    // the phone page has no live events: walk once for each new "talking to" in a snapshot
+    for (const p of people.values()) {
+      const w = p.state.status === "working" ? p.state.with : "";
+      if (!w || p.talkedWith === w) continue;
+      p.talkedWith = w;
+      const to = w === "Giám đốc" ? people.get("director") : personByRole(w, (p.key || "").split(":")[0]);
+      if (to) setTimeout(() => talk(p.id, to.id, ""), 600);
+    }
   }, () => {});
 }
 
