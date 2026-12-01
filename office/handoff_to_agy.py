@@ -89,7 +89,7 @@ def run(payload):
         out.flush()
         # prompt must be last: -p swallows the flags after it
         subprocess.run([shutil.which("agy"), "--model", MODEL, "--mode", "accept-edits", "--print-timeout", "1800s", "-p", prompt],
-                       cwd=cwd, stdout=out, stderr=subprocess.STDOUT)
+                       cwd=cwd, stdout=out, stderr=subprocess.STDOUT, env={**os.environ, "AGY_OFFICE_SKIP": "1"})
     office({**agent, "hook_event_name": "SubagentStop"})
 
 

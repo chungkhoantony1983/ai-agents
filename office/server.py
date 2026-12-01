@@ -96,6 +96,8 @@ def reduce(ev):
     elif session not in models and ev.get("transcript_path"):
         models[session] = transcript_model(str(ev["transcript_path"]))
     out["model"] = models.get(session) if role == "main" else (agent_model(str(ev.get("cwd", "")), role) or models.get(session))
+    if role == "agy" and ev.get("model"):
+        out["model"] = str(ev["model"])  # agy's own hook names the model it is running
 
     if kind == "SessionStart":
         out.update(status="idle", action="mở phiên " + str(ev.get("source", "")), with_="")
