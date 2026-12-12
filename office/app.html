@@ -171,7 +171,7 @@
   <nav class="tabs" role="tablist" aria-label="Chức năng">
     <button role="tab" id="t-office" aria-controls="v-office" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5"/></svg>Văn phòng</button>
     <button role="tab" id="t-projects" aria-controls="v-projects" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 13h5M8 16h8"/></svg>Dự án <span class="count" id="reviewCount" hidden></span></button>
-    <button role="tab" id="t-task" aria-controls="v-task" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>Giao việc</button>
+    <button role="tab" id="t-task" aria-controls="v-task" aria-selected="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>Giao việc</button>
     <button role="tab" id="t-new" aria-controls="v-new" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Bài toán mới</button>
     <button role="tab" id="t-log" aria-controls="v-log" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Nhật ký</button>
   </nav>
@@ -301,8 +301,8 @@ TABS.forEach(t => $("t-" + t).addEventListener("click", () => show(t)));
 const people = new Map();
 let agents = [], logItems = [], sourceNote = "";
 
-const ACTIVE_FOR = 600; // seconds: a "working" agent silent this long is treated as idle (crashed or closed)
-const isLive = a => (a.status === "working" || a.status === "waiting") && Date.now() / 1000 - (a.t || 0) < ACTIVE_FOR;
+const ACTIVE_FOR = 1800; // seconds: a "working" agent silent this long is treated as idle (crashed or closed); "waiting" never expires
+const isLive = a => a.status === "waiting" || (a.status === "working" && Date.now() / 1000 - (a.t || 0) < ACTIVE_FOR);
 function buildPeople() {
   // One person per role, fixed. Every session/subagent instance of a role folds into that person:
   // working if any instance is working, else idle. Unknown helpers (Explore, Plan, ...) count as the PM's own work.
@@ -315,7 +315,7 @@ function buildPeople() {
   }
   const want = new Map();
   for (const r of ROSTER) {
-    if (r === "agy" && !byRole.has("agy")) continue; // backup assistant only shows up while it is working
+    if (r === "agy" && !byRole.get("agy")?.some(isLive)) continue; // backup assistant only shows up while it is working
     const list = (byRole.get(r) || []).sort((x, y) => (y.t || 0) - (x.t || 0)), live = list.filter(isLive);
     const top = live.find(a => a.status === "waiting") || live[0];
     const state = top ? { ...top, n: live.length, projects: [...new Set(live.map(a => a.project).filter(Boolean))] }
@@ -615,12 +615,12 @@ const TASK_STATUS = { running:["s-working","Đang làm"], done:["s-done","Xong"]
 const post = (url, body) => fetch(url, { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(body || {}) });
 let taskSig = "";
 function renderTasks(list) {
-  const sig = JSON.stringify(list.map(t => [t.id, t.status, t.t])) + document.activeElement?.id;
-  if (sig === taskSig) return; taskSig = sig;
-  const box = $("tasks"), keep = [...box.querySelectorAll("textarea")].map(x => x.value);
+  const sig = JSON.stringify(list.map(t => [t.id, t.status, t.t]));
+  if (sig === taskSig || document.activeElement?.closest?.("#tasks")?.tagName === "TEXTAREA") return; taskSig = sig; // do not redraw under someone typing
+  const box = $("tasks"), keep = Object.fromEntries([...box.querySelectorAll("textarea")].map(x => [x.dataset.id, x.value]));
   box.textContent = "";
   if (!list.length) { box.append(el("div", "empty", "Chưa giao việc nào.")); return; }
-  list.forEach((t, i) => {
+  list.forEach(t => {
     const card = el("article", "proj"), [cls, label] = TASK_STATUS[t.status] || ["", t.status];
     card.append(el("h3", null, t.project + " → " + (AGENT_NAME[t.agent] || t.agent)), el("div", "who", ago(t.started)));
     const st = el("div", "chips"); st.append(el("span", "chip " + cls, label));
@@ -630,7 +630,7 @@ function renderTasks(list) {
     const row = el("div", "row");
     if (t.status === "running") { const b = el("button", "btn ghost", "Dừng"); b.type = "button"; b.onclick = () => post("/task/" + t.id + "/stop").then(pollTasks); row.append(b); }
     else if (t.session) {
-      const ta = el("textarea"); ta.placeholder = "Trả lời / duyệt / giao thêm việc cho phiên này"; ta.style.minHeight = "60px"; ta.value = keep[i] || "";
+      const ta = el("textarea"); ta.placeholder = "Trả lời / duyệt / giao thêm việc cho phiên này"; ta.style.minHeight = "60px"; ta.dataset.id = t.id; ta.value = keep[t.id] || "";
       const b = el("button", "btn", "Gửi"); b.type = "button";
       b.onclick = () => ta.value.trim() && post("/task", { project:t.project, resume:t.id, prompt:ta.value }).then(pollTasks);
       card.append(ta); row.append(b);
@@ -640,7 +640,7 @@ function renderTasks(list) {
 }
 const pollTasks = () => fetch("/tasks").then(r => r.json()).then(renderTasks).catch(() => {});
 function setupTasks() {
-  const local = repos.filter(r => r.local);
+  const local = repos.filter(r => r.local && /^[\p{L}\p{N}_][\p{L}\p{N}_. -]{0,99}$/u.test(r.name)); // same rule as the server
   const sel = $("k-proj"), cur = sel.value; sel.textContent = "";
   local.forEach(r => sel.append(new Option(r.name, r.name))); if (cur) sel.value = cur;
   $("k-send").disabled = !local.length;
@@ -657,6 +657,7 @@ $("taskForm").addEventListener("submit", async ev => {
 function useLocal() {
   // the page is served by office/server.py on this Mac: live events over SSE
   const es = new EventSource("/stream");
+  $("t-task").hidden = false;
   es.onopen = () => { $("live").innerHTML = "<b>●</b> trực tiếp trên máy này"; };
   es.onerror = () => { $("live").textContent = "mất kết nối, đang thử lại…"; };
   es.onmessage = m => {
@@ -703,8 +704,9 @@ refreshOffice(); renderProjects(); renderLog();
 $("t-log").addEventListener("click", renderLog);
 (async () => {
   db = window.claude?.use ? await claude.use("db") : null;
-  if (db) { $("t-task").hidden = true; return useArtifact(); }
+  if (db) return useArtifact();
   if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) return useLocal();
+  if (!$("v-task").hidden) show("office");
   $("live").textContent = "chỉ xem"; $("f-send").disabled = true; renderProjects();
 })();
 </script>

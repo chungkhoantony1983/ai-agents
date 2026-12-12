@@ -3,6 +3,7 @@
 
 Stdlib only. Binds 127.0.0.1. Run: python3 office/server.py [--port 4317]
 """
+import itertools
 import json
 import os
 import queue
@@ -161,13 +162,16 @@ def cached_projects():
 
 # ---------- tasks: run `claude -p` in a project from the page ----------
 tasks = {}  # id -> dict; "proc" is internal and never sent to the page
+task_lock = threading.Lock()
+task_ids = itertools.count(int(time.time() * 1000))
 ROLES = {"ba", "dev", "reviewer", "tester", "techlead", "marketing"}
 PERMISSION = os.environ.get("OFFICE_PERMISSION", "acceptEdits")  # headless runs cannot ask; anything not allowed is denied
 
 
 def project_dir(name):
     d = project_list.ROOT / str(name)
-    return d if re.fullmatch(r"[\w. -]{1,100}", str(name)) and (d / ".git").exists() else None
+    ok = re.fullmatch(r"[\w. -]{1,100}", str(name)) and not str(name).startswith(".") and d.resolve().parent == project_list.ROOT.resolve()
+    return d if ok and (d / ".git").exists() else None
 
 
 def run_task(t, resume=None):
@@ -177,7 +181,7 @@ def run_task(t, resume=None):
     elif t["agent"] in ROLES:
         cmd += ["--agent", t["agent"]]
     prompt = t["prompt"] if resume or t["agent"] in ROLES else "/team " + t["prompt"]
-    t.update(status="running", result="", error="", t=time.time())
+    t.update(status="running", result="", error="", denied=[], t=time.time())
     try:
         t["proc"] = p = subprocess.Popen(cmd + ["--", prompt], cwd=t["dir"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     except OSError as e:
@@ -198,6 +202,8 @@ def watch_task(t, p):
             t["error"] = "; ".join(map(str, ev.get("errors") or []))[:500] if ev.get("is_error") else ""
             t["denied"] = [str(d.get("tool_name")) for d in ev.get("permission_denials") or []][:10]
     p.wait()
+    if t.get("proc") is not p:  # a newer run (reply after Stop) owns this task now
+        return
     t["t"] = time.time()
     if t["status"] != "stopped":
         t["status"] = "error" if t["error"] or p.returncode else "done"
@@ -208,25 +214,28 @@ def start_task(body):
     prompt = str(body.get("prompt") or "").strip()[:20000]
     if not d or not prompt:
         return None
-    old = tasks.get(str(body.get("resume") or ""))
+    with task_lock:
+        old = tasks.get(str(body.get("resume") or ""))
     if old:  # a reply continues the same session, so the director can approve a DR the team stopped on
-        if old["status"] == "running" or not old.get("session"):
+        if old["status"] == "running" or not old.get("session") or old["proc"].poll() is None:
             return None
         old["prompt"] = prompt
         run_task(old, resume=old["session"])
         return old
-    t = {"id": str(int(time.time() * 1000)), "project": d.name, "dir": str(d), "agent": str(body.get("agent") or "team"),
+    t = {"id": str(next(task_ids)), "project": d.name, "dir": str(d), "agent": str(body.get("agent") or "team"),
          "prompt": prompt, "session": None, "started": time.time()}
-    tasks[t["id"]] = t
-    del_old = sorted(tasks)[:-30]
-    for k in del_old:
-        tasks.pop(k, None)
+    with task_lock:
+        tasks[t["id"]] = t
+        for k in [k for k in sorted(tasks)[:-30] if tasks[k]["status"] != "running"]:
+            del tasks[k]
     run_task(t)
     return t
 
 
 def task_list():
-    return [{k: v for k, v in t.items() if k not in ("proc", "dir")} for t in sorted(tasks.values(), key=lambda t: -t["started"])]
+    with task_lock:
+        items = list(tasks.values())
+    return [{k: v for k, v in t.items() if k not in ("proc", "dir")} for t in sorted(items, key=lambda t: -t["started"])]
 
 
 def snapshot():
