@@ -61,7 +61,7 @@ Dự án có trên artifact Văn phòng AI (`requests` có `repo` trùng repo n�
 - Việc nhiều bước (cấp M/L, hoặc S quá vài lượt): giữ file `~/.claude/handoff/<tên thư mục dự án>.md` gồm yêu cầu, worktree/nhánh, việc đã xong, **bước tiếp theo cụ thể**. Cập nhật sau mỗi phase. Xong hết thì xoá file.
 - Nếu Claude hết lượt giữa chừng, hook `StopFailure` tự giao việc cho **agy** (Antigravity CLI, model Gemini) đọc sổ này và làm tiếp. Agy không push, merge, đổi nhánh hay xoá file; báo cáo ở `~/.claude/handoff/<dự án>-<giờ>.log`.
 - Khi quay lại, đọc log mới nhất của agy, kiểm diff của agy trước khi làm tiếp và báo người dùng một dòng agy đã làm gì.
-- Việc cơ học, rõ đầu ra (tóm tắt file/log, cập nhật tài liệu đã chốt, dịch, quét lặp lại) có thể giao agy ngay cả khi Claude còn lượt: `agy --model gemini-3.8-flash-medium --print-timeout 300s -p "<việc + file + đầu ra>"` (prompt đặt cuối). Luôn tự kiểm kết quả.
+- Việc cơ học, rõ đầu ra (tóm tắt file/log, cập nhật tài liệu đã chốt, dịch, quét lặp lại) có thể giao agy ngay cả khi Claude còn lượt: `agy --model gemini-4-neon-low --print-timeout 300s -p "<việc + file + đầu ra>"` (prompt đặt cuối). Luôn tự kiểm kết quả.
 
 ## Tiết kiệm token
 

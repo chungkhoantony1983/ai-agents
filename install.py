@@ -4,6 +4,7 @@
   python3 install.py                  # ~/.claude (all projects) + office hooks
   python3 install.py --project DIR    # only DIR/.claude, no hooks
   python3 install.py --no-hooks       # links only
+  python3 install.py --agy-only       # only the Antigravity office hook (~/.gemini/config/hooks.json)
   python3 install.py --uninstall      # remove our links and hooks (add --project DIR for a project)
 
 Files are symlinks, so `git pull` in this repo updates every project at once.
@@ -80,8 +81,30 @@ def hooks(remove):
     print(("removed" if remove else "added"), "office hooks in", path)
 
 
+def agy_hooks(remove):
+    """Antigravity's global hooks.json: report-only events, so agy's permissions are untouched."""
+    gemini = Path.home() / ".gemini"
+    if not gemini.is_dir():
+        return
+    path = gemini / "config" / "hooks.json"
+    data = json.loads(path.read_text()) if path.exists() else {}
+    if path.exists():
+        shutil.copy(path, path.with_name(f"hooks.json.bak-{int(time.time())}"))
+    data.pop("ai-office", None)
+    if not remove:
+        run = {"type": "command", "command": f"python3 '{REPO / 'office' / 'agy_hook.py'}'", "timeout": 3}
+        data["ai-office"] = {"PreInvocation": [run], "PostToolUse": [{"matcher": "*", "hooks": [run]}], "Stop": [run]}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=2) + "\n")
+    tmp.replace(path)
+    print(("removed" if remove else "added"), "office hooks in", path)
+
+
 def main(argv):
     remove = "--uninstall" in argv
+    if "--agy-only" in argv:
+        return agy_hooks(remove)
     if "--project" in argv:
         target = Path(argv[argv.index("--project") + 1]).expanduser().resolve() / ".claude"
         link_all(target, remove)
@@ -89,6 +112,7 @@ def main(argv):
     link_all(Path.home() / ".claude", remove)
     if "--no-hooks" not in argv:
         hooks(remove)
+        agy_hooks(remove)
 
 
 if __name__ == "__main__":

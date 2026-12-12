@@ -47,6 +47,10 @@ rồi mở http://127.0.0.1:4317.
 - Phong bì bay giữa các bàn: bạn giao việc cho Điều phối, Điều phối giao cho subagent, subagent báo cáo lại.
 - Hook chạy cho mọi phiên Claude Code trên máy. Khi server tắt, hook bỏ qua trong vòng 1 giây, không làm chậm Claude.
 
+### Agy (Antigravity) trên Văn phòng AI
+
+`install.py` đăng ký hook `ai-office` trong `~/.gemini/config/hooks.json`, nên Agy chạy trực tiếp (Terminal hoặc Antigravity) cũng sáng đèn ở bàn "Agy". Chỉ đăng ký `PreInvocation`, `PostToolUse`, `Stop` và luôn trả `{}`, không đụng quyền của Agy (cố ý bỏ `PreToolUse`). Chỉ gửi tên tool và tên file. Cài riêng: `python3 install.py --agy-only` (thêm `--uninstall` để gỡ).
+
 ## Agy làm tiếp khi Claude hết lượt
 
 Khi Claude Code dừng vì hết lượt (usage limit), hook `StopFailure` chạy `office/handoff_to_agy.py`: lấy yêu cầu của bạn và những gì Claude vừa nói từ lịch sử phiên, cộng sổ bàn giao `~/.claude/handoff/<tên dự án>.md` nếu Claude có ghi, rồi chạy **agy** (Antigravity CLI) ở chế độ nền trong đúng thư mục đó. Trên Văn phòng AI sẽ thấy bàn "Agy (trợ lý)" sáng đèn.
