@@ -24,7 +24,8 @@ HOOK_EVENTS = ["SessionStart", "UserPromptSubmit", "PreToolUse", "SubagentStart"
 HOOK_CMD = f"curl -s -m 1 -X POST -H 'Content-Type: application/json' --data-binary @- {HOOK_URL} >/dev/null 2>&1 || true"
 # When Claude hits its usage limit (StopFailure/rate_limit), agy continues the task.
 HANDOFF_CMD = f"python3 '{REPO / 'office' / 'handoff_to_agy.py'}'"
-MARKERS = (HOOK_URL, "handoff_to_agy.py")
+MARKERS = (HOOK_URL, "handoff_to_agy.py", "usage_watch.py")
+USAGE = f"python3 '{REPO / 'office' / 'usage_watch.py'}'"
 
 
 def links(target):
@@ -61,19 +62,27 @@ def hooks(remove):
     if path.exists():
         shutil.copy(path, path.with_name(f"settings.json.bak-{int(time.time())}"))
     all_hooks = settings.setdefault("hooks", {})
-    for event in HOOK_EVENTS + ["StopFailure"]:
+    for event in HOOK_EVENTS + ["StopFailure", "PostToolUse"]:
         groups = [g for g in all_hooks.get(event, [])
                   if not any(m in h.get("command", "") for h in g.get("hooks", []) for m in MARKERS)]
         if not remove and event == "StopFailure":
             groups.append({"matcher": "rate_limit", "hooks": [{"type": "command", "command": HANDOFF_CMD, "timeout": 10}]})
         elif not remove:
-            groups.append({"hooks": [{"type": "command", "command": HOOK_CMD, "timeout": 3}]})
+            if event != "PostToolUse":
+                groups.append({"hooks": [{"type": "command", "command": HOOK_CMD, "timeout": 3}]})
+        if not remove and event in ("PostToolUse", "UserPromptSubmit"):
+            groups.append({"hooks": [{"type": "command", "command": USAGE + " hook", "timeout": 3}]})
         if groups:
             all_hooks[event] = groups
         else:
             all_hooks.pop(event, None)
     if not all_hooks:
         settings.pop("hooks")
+    # statusLine is the only place Claude Code exposes rate_limits; leave an existing one alone
+    if remove and USAGE in settings.get("statusLine", {}).get("command", ""):
+        settings.pop("statusLine")
+    elif not remove and "statusLine" not in settings:
+        settings["statusLine"] = {"type": "command", "command": USAGE + " status"}
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(settings, indent=2, ensure_ascii=False) + "\n")
