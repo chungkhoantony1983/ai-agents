@@ -41,7 +41,7 @@ python3 ~/Documents/project/ai-agents/office/server.py
 
 rồi mở http://127.0.0.1:4317.
 
-- Ba phòng: **giám đốc** (bạn và Claude điều phối), **marketing**, **triển khai dự án** (BA Lan, Dev Minh, Reviewer Hùng, Tester Thảo, Tech Lead Quân, Agy). Mỗi nhân viên hiện tên, model, trạng thái, việc đang làm và đang trao đổi với ai; bấm vào để xem chi tiết.
+- Ba phòng, mỗi vai trò đúng **một người** (không nhân bản theo phiên): **giám đốc** (bạn, Claude PM), **kinh doanh & phân tích** (BA Lan, Marketing Vy), **phát triển** (Dev Minh, Reviewer Hùng, Tester Thảo, Tech Lead Quân). Mọi phiên và subagent cùng vai trò gộp vào một người: **Đang làm** nếu có ít nhất một đang chạy (hiện số việc song song và các dự án), còn lại là **Rảnh**; đang làm mà im lặng quá 30 phút thì coi là rảnh (chờ bạn duyệt thì không hết hạn). Subagent phụ (Explore, Plan…) tính là việc của PM. Agy chỉ xuất hiện khi đang làm thay Claude. Bấm vào một người để xem chi tiết.
 - Trên điện thoại (artifact `https://claude.ai/artifact/WTLgH93HcDzYzCCweohosV`) thanh nút nằm dưới, trên PC tab nằm trên. Artifact chỉ thấy ảnh văn phòng mỗi lần `/office-sync` chạy; trang trên Mac thì trực tiếp từng giây.
 - Bong bóng trên đầu là việc đang làm (`Read · CLAUDE.md`, `Bash · Run tests`…). Màn hình xanh = đang làm, `z` = rảnh, `!` vàng = đang chờ bạn duyệt.
 - Phong bì bay giữa các bàn: bạn giao việc cho Điều phối, Điều phối giao cho subagent, subagent báo cáo lại.

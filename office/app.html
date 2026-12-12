@@ -144,6 +144,9 @@
   input, textarea { font:inherit; font-weight:400; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:10px 12px; width:100%; box-sizing:border-box; }
   textarea { min-height:220px; resize:vertical; }
 
+  select { font:inherit; font-weight:400; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:10px 12px; width:100%; box-sizing:border-box; }
+  #taskForm textarea { min-height:120px; }
+  .out { white-space:pre-wrap; overflow-wrap:anywhere; font-size:var(--fs-s); max-height:14em; overflow:auto; background:var(--surface2); border-radius:8px; padding:8px 10px; }
   .log { display:grid; gap:2px; }
   .entry { display:grid; grid-template-columns:62px 1fr; gap:8px; padding:7px 0; border-bottom:1px dashed var(--line); font-size:var(--fs-s); min-width:0; }
   .entry time { font-family:var(--f-mono); font-size:var(--fs-xs); color:var(--muted); }
@@ -167,6 +170,7 @@
   <nav class="tabs" role="tablist" aria-label="Chức năng">
     <button role="tab" id="t-office" aria-controls="v-office" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5"/></svg>Văn phòng</button>
     <button role="tab" id="t-projects" aria-controls="v-projects" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 13h5M8 16h8"/></svg>Dự án <span class="count" id="reviewCount" hidden></span></button>
+    <button role="tab" id="t-task" aria-controls="v-task" aria-selected="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>Giao việc</button>
     <button role="tab" id="t-new" aria-controls="v-new" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Bài toán mới</button>
     <button role="tab" id="t-log" aria-controls="v-log" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Nhật ký</button>
   </nav>
@@ -191,6 +195,20 @@
     <div class="list" id="list"></div>
     <h2>Dự án trên GitHub</h2>
     <div class="list" id="repos"></div>
+  </section>
+
+  <section class="view" id="v-task" role="tabpanel" hidden>
+    <form id="taskForm">
+      <label for="k-proj">Dự án<select id="k-proj" required></select></label>
+      <label for="k-agent">Giao cho
+        <select id="k-agent"><option value="team">Cả đội (PM tự chọn người phù hợp)</option><option value="dev">Minh (Dev)</option><option value="ba">Lan (BA)</option>
+          <option value="reviewer">Hùng (Reviewer)</option><option value="tester">Thảo (Tester)</option><option value="techlead">Quân (Tech Lead)</option><option value="marketing">Vy (Marketing)</option></select></label>
+      <label for="k-text">Chỉ thị<textarea id="k-text" required maxlength="20000" placeholder="VD: Sửa lỗi nút đăng nhập không bấm được trên điện thoại"></textarea></label>
+      <div class="row"><button class="btn" type="submit" id="k-send">Giao việc</button><span class="note" id="k-msg"></span></div>
+      <p class="note">Việc chạy ngay trên máy Mac, trong thư mục của dự án. Theo dõi nhân viên làm ở tab Văn phòng. Nếu đội dừng chờ bạn duyệt, trả lời ngay dưới việc đó.</p>
+    </form>
+    <h2>Việc đã giao</h2>
+    <div class="list" id="tasks"></div>
   </section>
 
   <section class="view" id="v-new" role="tabpanel" hidden>
@@ -232,7 +250,7 @@ function staffOf(role) {
   if (STAFF[role]) return { role, ...STAFF[role] };
   return { role, name: EXTRA[role] ? "Phụ tá" : String(role), title: EXTRA[role] || "Nhân viên", room:"dev", shirt:"#8a94a6", hair:"#3b3b3b" };
 }
-const STATUS = { working:"Đang làm", waiting:"Chờ bạn", idle:"Rảnh", done:"Vừa xong", off:"Chưa có việc" };
+const STATUS = { working:"Đang làm", waiting:"Chờ bạn", idle:"Rảnh" };
 const modelOf = p => modelName(p.state.model || p.staff.model); // live model, else the agent file default
 // shortcut: an alias in an agent file means the newest model of that family; update when a new generation ships
 const ALIAS_VERSION = { opus:"5.5", sonnet:"5.5", haiku:"5.5", fable:"5.2" };
@@ -269,7 +287,7 @@ const ago = t => { if (!t) return ""; const m = Math.round((Date.now() - new Dat
   return m < 1 ? "vừa xong" : m < 60 ? m + " phút trước" : m < 1440 ? Math.round(m / 60) + " giờ trước" : new Date(t).toLocaleDateString("vi-VN"); };
 
 // ---------- tabs ----------
-const TABS = ["office", "projects", "new", "log"];
+const TABS = ["office", "projects", "task", "new", "log"];
 function show(name) {
   TABS.forEach(t => { $("t-" + t).setAttribute("aria-selected", t === name); $("v-" + t).hidden = t !== name; });
   if (location.hash.slice(1) !== name) history.replaceState(null, "", "#" + name);
@@ -282,26 +300,32 @@ TABS.forEach(t => $("t-" + t).addEventListener("click", () => show(t)));
 const people = new Map();
 let agents = [], logItems = [], sourceNote = "";
 
+const ACTIVE_FOR = 1800; // seconds: a "working" agent silent this long is treated as idle (crashed or closed); "waiting" never expires
+const isLive = a => a.status === "waiting" || (a.status === "working" && Date.now() / 1000 - (a.t || 0) < ACTIVE_FOR);
 function buildPeople() {
-  // roster first (always present), active agent instances attach to them; extra instances get their own person
+  // One person per role, fixed. Every session/subagent instance of a role folds into that person:
+  // working if any instance is working, else idle. Unknown helpers (Explore, Plan, ...) count as the PM's own work.
+  const byRole = new Map();
+  for (const a of agents) {
+    let r = ALIAS[a.role] ?? (a.role || "");
+    if (!STAFF[r] || r === "director") r = "main";
+    if (!byRole.has(r)) byRole.set(r, []);
+    byRole.get(r).push(a);
+  }
   const want = new Map();
-  for (const r of ROSTER) want.set(r, { id:r, staff:staffOf(r), key:null, state:{ status: r === "director" ? "idle" : "off" } });
-  const byRole = {};
-  for (const a of agents) { const r = ALIAS[a.role] ?? (a.role || ""); (byRole[r] ||= []).push(a); }
-  for (const [r, list] of Object.entries(byRole)) {
-    list.sort((x, y) => (y.t || 0) - (x.t || 0));
-    list.forEach((a, i) => {
-      const base = want.get(r) && !want.get(r).key ? r : (r + "#" + a.key);
-      const st = staffOf(r);
-      const p = want.get(base) || { id:base, staff:{ ...st, name: want.has(r) || i ? st.name + " " + (i + 1) : st.name }, key:null };
-      p.key = a.key; p.state = a; want.set(base, p);
-    });
+  for (const r of ROSTER) {
+    if (r === "agy" && !byRole.get("agy")?.some(isLive)) continue; // backup assistant only shows up while it is working
+    const list = (byRole.get(r) || []).sort((x, y) => (y.t || 0) - (x.t || 0)), live = list.filter(isLive);
+    const top = live.find(a => a.status === "waiting") || live[0];
+    const state = top ? { ...top, n: live.length, projects: [...new Set(live.map(a => a.project).filter(Boolean))] }
+      : { status: "idle", n: 0, projects: [], model: list[0]?.model, t: list[0]?.t };
+    want.set(r, { id:r, staff:staffOf(r), key:top?.key || null, keys:list.map(a => a.key), state });
   }
   // keep DOM nodes of people that still exist
   for (const [id, p] of people) if (!want.has(id)) { p.el?.remove(); p.card?.remove(); people.delete(id); }
   for (const [id, p] of want) {
     const cur = people.get(id);
-    if (cur) { cur.state = p.state; cur.key = p.key; cur.staff = p.staff; } else people.set(id, p);
+    if (cur) { cur.state = p.state; cur.key = p.key; cur.keys = p.keys; cur.staff = p.staff; } else people.set(id, p);
   }
 }
 
@@ -402,13 +426,13 @@ function talk(fromId, toId, label) {
     }, 3200);
   }
 }
-const personByKey = key => [...people.values()].find(p => p.key === key);
+const personByKey = key => [...people.values()].find(p => p.keys?.includes(key));
 const personByRole = (role, sid) => [...people.values()].filter(p => p.staff.role === (ALIAS[role] ?? role)).sort((x, y) =>
   ((y.key || "").startsWith(sid) - (x.key || "").startsWith(sid)) || ((y.state.t || 0) - (x.state.t || 0)))[0];
 
 // ---------- staff list ----------
 function renderStaff() {
-  const box = $("staff"), order = { working:0, waiting:1, done:2, idle:3, off:4 };
+  const box = $("staff"), order = { working:0, waiting:1, idle:2 };
   const list = [...people.values()].sort((a, b) => (order[a.state.status || "off"] - order[b.state.status || "off"]) || ROSTER.indexOf(a.staff.role) - ROSTER.indexOf(b.staff.role));
   box.textContent = "";
   for (const p of list) {
@@ -417,12 +441,13 @@ function renderStaff() {
     const nm = el("div", "nm"); nm.append(el("span", null, p.staff.name), el("small", null, p.staff.title)); c.append(nm);
     const chips = el("div", "chips");
     chips.append(el("span", "chip s-" + s, STATUS[s] || s), el("span", "chip", modelOf(p)));
-    if (p.state.project) chips.append(el("span", "chip", p.state.project));
+    for (const pr of p.state.projects || []) chips.append(el("span", "chip", pr));
+    if (p.state.n > 1) chips.append(el("span", "chip s-working", p.state.n + " việc song song"));
     c.append(chips);
     const task = el("div", "task");
     if (p.state.with && (s === "working" || s === "done")) { task.append("Trao đổi với "); task.append(el("b", null, withName(p.state.with))); task.append(". "); }
     task.append(p.staff.role === "main" && s !== "working" ? (pmLine() || "Không có việc nào đang chạy.") + " Báo cáo ở tab Dự án."
-      : s === "off" ? "Chưa được giao việc." : p.id === "director" ? "Nhận báo cáo của PM, duyệt đề xuất." : (p.state.action || ""));
+      : s === "idle" && p.id !== "director" ? "Đang rảnh." : p.id === "director" ? "Nhận báo cáo của PM, duyệt đề xuất." : (p.state.action || ""));
     c.append(task);
     c.addEventListener("click", () => openSheet(p.id));
     box.append(c);
@@ -439,11 +464,11 @@ function openSheet(id) {
   const dl = el("dl");
   const row = (k, v) => { if (v) dl.append(el("dt", null, k), el("dd", null, v)); };
   row("Trạng thái", STATUS[s] || s); row("Model", modelOf(p));
-  row("Dự án", p.state.project); row("Đang làm", s === "off" ? "" : p.state.action);
+  row("Dự án", (p.state.projects || []).join(", ")); row("Đang làm", s === "working" || s === "waiting" ? p.state.action : "");
   row("Trao đổi với", withName(p.state.with)); row("Cập nhật", p.state.t ? ago(p.state.t) : "");
   sh.append(dl);
   if (p.staff.role === "main") { sh.append(el("h2", null, "Báo cáo cho giám đốc")); sh.append(reportBody()); }
-  const recent = logItems.filter(e => p.key && e.key === p.key).slice(-6).reverse();
+  const recent = logItems.filter(e => p.keys?.includes(e.key)).slice(-6).reverse();
   if (recent.length) { sh.append(el("h2", null, "Việc gần đây")); const lg = el("div", "log"); recent.forEach(e => lg.append(entry(e))); sh.append(lg); }
   sh.hidden = false; $("scrim").hidden = false; x.focus();
 }
@@ -475,10 +500,8 @@ function activeByProject() {
   const m = new Map();
   for (const p of people.values()) {
     const s = p.state.status;
-    if ((s === "working" || s === "waiting") && p.state.project && p.staff.role !== "main") {
-      if (!m.has(p.state.project)) m.set(p.state.project, []);
-      m.get(p.state.project).push(p);
-    }
+    if ((s === "working" || s === "waiting") && p.staff.role !== "main")
+      for (const pr of p.state.projects || []) { if (!m.has(pr)) m.set(pr, []); m.get(pr).push(p); }
   }
   return m;
 }
@@ -594,10 +617,56 @@ $("form").addEventListener("submit", async ev => {
   btn.disabled = false;
 });
 
+
+// ---------- giao việc (local only: runs claude on this Mac) ----------
+const AGENT_NAME = { team:"Cả đội", dev:"Minh", ba:"Lan", reviewer:"Hùng", tester:"Thảo", techlead:"Quân", marketing:"Vy" };
+const TASK_STATUS = { running:["s-working","Đang làm"], done:["s-done","Xong"], error:["s-waiting","Lỗi"], stopped:["","Đã dừng"] };
+const post = (url, body) => fetch(url, { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(body || {}) });
+let taskSig = "";
+function renderTasks(list) {
+  const sig = JSON.stringify(list.map(t => [t.id, t.status, t.t]));
+  if (sig === taskSig || document.activeElement?.closest?.("#tasks")?.tagName === "TEXTAREA") return; taskSig = sig; // do not redraw under someone typing
+  const box = $("tasks"), keep = Object.fromEntries([...box.querySelectorAll("textarea")].map(x => [x.dataset.id, x.value]));
+  box.textContent = "";
+  if (!list.length) { box.append(el("div", "empty", "Chưa giao việc nào.")); return; }
+  list.forEach(t => {
+    const card = el("article", "proj"), [cls, label] = TASK_STATUS[t.status] || ["", t.status];
+    card.append(el("h3", null, t.project + " → " + (AGENT_NAME[t.agent] || t.agent)), el("div", "who", ago(t.started)));
+    const st = el("div", "chips"); st.append(el("span", "chip " + cls, label));
+    if (t.denied?.length) st.append(el("span", "chip s-waiting", "Bị chặn quyền: " + [...new Set(t.denied)].join(", ")));
+    card.append(st, el("div", "sum", t.prompt));
+    if (t.result || t.error) card.append(el("div", "out", t.error || t.result));
+    const row = el("div", "row");
+    if (t.status === "running") { const b = el("button", "btn ghost", "Dừng"); b.type = "button"; b.onclick = () => post("/task/" + t.id + "/stop").then(pollTasks); row.append(b); }
+    else if (t.session) {
+      const ta = el("textarea"); ta.placeholder = "Trả lời / duyệt / giao thêm việc cho phiên này"; ta.style.minHeight = "60px"; ta.dataset.id = t.id; ta.value = keep[t.id] || "";
+      const b = el("button", "btn", "Gửi"); b.type = "button";
+      b.onclick = () => ta.value.trim() && post("/task", { project:t.project, resume:t.id, prompt:ta.value }).then(pollTasks);
+      card.append(ta); row.append(b);
+    }
+    card.append(row); box.append(card);
+  });
+}
+const pollTasks = () => fetch("/tasks").then(r => r.json()).then(renderTasks).catch(() => {});
+function setupTasks() {
+  const local = repos.filter(r => r.local && /^[\p{L}\p{N}_][\p{L}\p{N}_. -]{0,99}$/u.test(r.name)); // same rule as the server
+  const sel = $("k-proj"), cur = sel.value; sel.textContent = "";
+  local.forEach(r => sel.append(new Option(r.name, r.name))); if (cur) sel.value = cur;
+  $("k-send").disabled = !local.length;
+}
+$("taskForm").addEventListener("submit", async ev => {
+  ev.preventDefault(); $("k-send").disabled = true; $("k-msg").textContent = "Đang giao…";
+  const r = await post("/task", { project:$("k-proj").value, agent:$("k-agent").value, prompt:$("k-text").value }).catch(() => null);
+  if (r?.ok) { $("taskForm").reset(); $("k-msg").textContent = "Đã giao. Xem nhân viên làm ở tab Văn phòng."; pollTasks(); }
+  else $("k-msg").textContent = r ? (await r.json()).error : "Chưa giao được, server văn phòng có đang chạy không?";
+  $("k-send").disabled = false;
+});
+
 // ---------- data sources ----------
 function useLocal() {
   // the page is served by office/server.py on this Mac: live events over SSE
   const es = new EventSource("/stream");
+  $("t-task").hidden = false;
   es.onopen = () => { $("live").innerHTML = "<b>●</b> trực tiếp trên máy này"; };
   es.onerror = () => { $("live").textContent = "mất kết nối, đang thử lại…"; };
   es.onmessage = m => {
@@ -615,8 +684,8 @@ function useLocal() {
     }
   };
   sourceNote = "Đang xem trực tiếp từ máy Mac. Bài toán mới từ khách gửi trên app Claude.";
-  const loadRepos = () => fetch("/projects").then(r => r.json()).then(d => { repos = Array.isArray(d) ? d : []; renderProjects(); }).catch(() => {});
-  loadRepos(); setInterval(loadRepos, 300000);
+  const loadRepos = () => fetch("/projects").then(r => r.json()).then(d => { repos = Array.isArray(d) ? d : []; renderProjects(); setupTasks(); }).catch(() => {});
+  loadRepos(); pollTasks(); setInterval(() => { if (!$("v-task").hidden) pollTasks(); }, 2000); setInterval(loadRepos, 300000);
 }
 
 async function useArtifact() {
@@ -654,6 +723,7 @@ $("t-log").addEventListener("click", renderLog);
   db = window.claude?.use ? await claude.use("db") : null;
   if (db) return useArtifact();
   if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) return useLocal();
+  if (!$("v-task").hidden) show("office");
   $("live").textContent = "chỉ xem"; $("f-send").disabled = true; renderProjects();
 })();
 </script>
