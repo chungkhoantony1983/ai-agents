@@ -7,6 +7,7 @@ import json
 import os
 import queue
 import re
+import subprocess
 import sys
 import threading
 import time
@@ -158,6 +159,76 @@ def cached_projects():
         return _projects["data"]
 
 
+# ---------- tasks: run `claude -p` in a project from the page ----------
+tasks = {}  # id -> dict; "proc" is internal and never sent to the page
+ROLES = {"ba", "dev", "reviewer", "tester", "techlead", "marketing"}
+PERMISSION = os.environ.get("OFFICE_PERMISSION", "acceptEdits")  # headless runs cannot ask; anything not allowed is denied
+
+
+def project_dir(name):
+    d = project_list.ROOT / str(name)
+    return d if re.fullmatch(r"[\w. -]{1,100}", str(name)) and (d / ".git").exists() else None
+
+
+def run_task(t, resume=None):
+    cmd = ["claude", "-p", "--output-format", "stream-json", "--verbose", "--permission-mode", PERMISSION]
+    if resume:
+        cmd += ["--resume", resume]
+    elif t["agent"] in ROLES:
+        cmd += ["--agent", t["agent"]]
+    prompt = t["prompt"] if resume or t["agent"] in ROLES else "/team " + t["prompt"]
+    t.update(status="running", result="", error="", t=time.time())
+    try:
+        t["proc"] = p = subprocess.Popen(cmd + ["--", prompt], cwd=t["dir"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    except OSError as e:
+        t.update(status="error", error=str(e))
+        return
+    threading.Thread(target=watch_task, args=(t, p), daemon=True).start()
+
+
+def watch_task(t, p):
+    for line in p.stdout:
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        t["session"] = ev.get("session_id") or t.get("session")
+        if ev.get("type") == "result":
+            t["result"] = str(ev.get("result") or "")[:20000]
+            t["error"] = "; ".join(map(str, ev.get("errors") or []))[:500] if ev.get("is_error") else ""
+            t["denied"] = [str(d.get("tool_name")) for d in ev.get("permission_denials") or []][:10]
+    p.wait()
+    t["t"] = time.time()
+    if t["status"] != "stopped":
+        t["status"] = "error" if t["error"] or p.returncode else "done"
+
+
+def start_task(body):
+    d = project_dir(body.get("project"))
+    prompt = str(body.get("prompt") or "").strip()[:20000]
+    if not d or not prompt:
+        return None
+    old = tasks.get(str(body.get("resume") or ""))
+    if old:  # a reply continues the same session, so the director can approve a DR the team stopped on
+        if old["status"] == "running" or not old.get("session"):
+            return None
+        old["prompt"] = prompt
+        run_task(old, resume=old["session"])
+        return old
+    t = {"id": str(int(time.time() * 1000)), "project": d.name, "dir": str(d), "agent": str(body.get("agent") or "team"),
+         "prompt": prompt, "session": None, "started": time.time()}
+    tasks[t["id"]] = t
+    del_old = sorted(tasks)[:-30]
+    for k in del_old:
+        tasks.pop(k, None)
+    run_task(t)
+    return t
+
+
+def task_list():
+    return [{k: v for k, v in t.items() if k not in ("proc", "dir")} for t in sorted(tasks.values(), key=lambda t: -t["started"])]
+
+
 def snapshot():
     now = time.time()
     with lock:
@@ -179,8 +250,26 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return True
 
+    def reply(self, code, obj):
+        body = json.dumps(obj, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def task_post(self, ev):
+        if self.path == "/task":
+            t = start_task(ev)
+            return (200, {"id": t["id"]}) if t else (400, {"error": "Chọn dự án có sẵn trên máy và nhập việc cần giao."})
+        t = tasks.get(self.path.split("/")[2])
+        if t and t["status"] == "running":
+            t["status"] = "stopped"
+            t["proc"].terminate()
+        return 200, {}
+
     def do_POST(self):
-        if self.path != "/event":
+        if self.path not in ("/event", "/task") and not re.fullmatch(r"/task/\d+/stop", self.path):
             return self.send_error(404)
         # JSON content type forces a CORS preflight, so other web pages cannot post fake events
         if not (self.headers.get("Content-Type") or "").startswith("application/json"):
@@ -194,6 +283,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError
         except ValueError:
             return self.send_error(400)
+        if self.path != "/event":
+            return self.reply(*self.task_post(ev))
         apply(reduce(ev))
         self.send_response(204)
         self.end_headers()
@@ -209,6 +300,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+        elif self.path == "/tasks":
+            self.reply(200, task_list())
         elif self.path == "/projects":
             body = json.dumps(cached_projects(), ensure_ascii=False).encode()
             self.send_response(200)
@@ -256,6 +349,7 @@ def selftest():
     assert reduce({"hook_event_name": "Stop", "session_id": "s2", "cwd": "/p/tt/.worktrees/issue-47"})["project"] == "tt"
     assert agent_model("/nope", "../etc") is None and agent_model("/nope", "agy").startswith("gemini-")
     apply(reduce(ev)); assert agents["s1:main"]["with"] == "dev"
+    assert project_dir("../etc") is None and project_dir("nope-xyz") is None and start_task({"project": "..", "prompt": "x"}) is None
     print("selftest ok")
 
 
