@@ -151,6 +151,15 @@
   .entry { display:grid; grid-template-columns:62px 1fr; gap:8px; padding:7px 0; border-bottom:1px dashed var(--line); font-size:var(--fs-s); min-width:0; }
   .entry time { font-family:var(--f-mono); font-size:var(--fs-xs); color:var(--muted); }
   .entry div { overflow-wrap:anywhere; }
+  /* office tab, wide screens: sub-agent log on the right of the scene */
+  .side { display:none; }
+  @media (min-width:1100px) {
+    #v-office { grid-template-columns:minmax(0, 1fr) 300px; align-items:start; }
+    #v-office > :not(.side) { grid-column:1; }
+    .side { display:grid; gap:8px; grid-column:2; grid-row:1 / span 4; position:sticky; top:72px; max-height:calc(100vh - 96px); overflow:auto;
+            background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+    .side .entry { grid-template-columns:54px 1fr; font-size:var(--fs-xs); }
+  }
 
   .sheet { position:fixed; z-index:50; inset:auto 0 0 0; background:var(--surface); border-top:1px solid var(--line); border-radius:16px 16px 0 0;
            padding:16px max(16px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); max-height:70vh; overflow:auto; display:grid; gap:12px; }
@@ -187,6 +196,7 @@
     <h2>Nhân sự</h2>
     <div class="staff" id="staff"></div>
     <p class="note" id="officeNote"></p>
+    <aside class="side" aria-label="Nhật ký sub agent"><h2>Nhật ký sub agent</h2><div class="log" id="sideLog"></div></aside>
   </section>
 
   <section class="view" id="v-projects" role="tabpanel" hidden>
@@ -490,7 +500,15 @@ function renderLog() {
   items.forEach(e => box.append(entry(e)));
 }
 
-function refreshOffice() { buildPeople(); layout(); renderStaff(); if (!$("v-log").hidden) renderLog(); if (!$("v-projects").hidden) renderProjects(); $("officeNote").textContent = sourceNote; }
+// sub agents' own events, plus main handing them work
+function renderSide() {
+  const box = $("sideLog"); box.textContent = "";
+  const items = logItems.filter(e => (e.role && e.role !== "main") || e.edge?.to_role).slice(-60).reverse();
+  if (!items.length) box.append(el("div", "note", "Chưa có sub agent nào làm việc."));
+  items.forEach(e => box.append(entry(e)));
+}
+
+function refreshOffice() { renderSide(); buildPeople(); layout(); renderStaff(); if (!$("v-log").hidden) renderLog(); if (!$("v-projects").hidden) renderProjects(); $("officeNote").textContent = sourceNote; }
 addEventListener("resize", () => { clearTimeout(window._rz); window._rz = setTimeout(layout, 200); });
 
 // ---------- PM report + repos ----------
